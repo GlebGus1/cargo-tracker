@@ -1,0 +1,17 @@
+# Исходники не коммитим в Git, сборочные артефакты и логи — тоже
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+*.log
+npm-debug.log*
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# ОС
+Thumbs.db
+.DS_Store

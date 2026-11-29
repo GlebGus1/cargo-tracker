@@ -1,0 +1,52 @@
+package com.cargotracker.dto.item;
+
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.math.BigDecimal;
+
+/** Создание/обновление позиции товара в партии. */
+public record BatchItemRequest(
+
+        @NotBlank(message = "Название товара обязательно")
+        @Size(max = 200)
+        String name,
+
+        @Size(max = 120)
+        String sku,
+
+        @NotNull(message = "Цена в юанях обязательна")
+        @DecimalMin(value = "0", message = "Цена не может быть отрицательной")
+        @Digits(integer = 12, fraction = 4)
+        BigDecimal unitPriceCny,
+
+        @NotNull(message = "Количество обязательно")
+        @Min(value = 1, message = "Минимум 1 штука")
+        @Max(value = 1_000_000, message = "Слишком большое количество")
+        Integer quantity,
+
+        @NotNull(message = "Доставка по Китаю обязательна (0, если бесплатная)")
+        @DecimalMin(value = "0", message = "Доставка не может быть отрицательной")
+        @Digits(integer = 12, fraction = 4)
+        BigDecimal chinaShippingCny,
+
+        @NotNull(message = "Вес 1 шт. обязателен")
+        @DecimalMin(value = "0", message = "Вес не может быть отрицательным")
+        @Digits(integer = 10, fraction = 6)
+        BigDecimal weightKgPerUnit,
+
+        @Size(max = 80)
+        String chinaTrackingNo,
+
+        @Size(max = 500)
+        String comment,
+
+        /** null = позиция не привязана к коробке карго. */
+        Long boxId
+) {
+}
