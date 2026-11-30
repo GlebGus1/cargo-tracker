@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeftOutlined, EditOutlined, ReloadOutlined } from '@ant-design/icons';
 import { App, Alert, Button, Space, Tabs, Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { batchApi } from '../api/batch.api';
 import { errorMessage } from '../api/client';
@@ -12,11 +13,12 @@ import { ExportButton } from '../components/batch/ExportButton';
 import { SummaryCards } from '../components/batch/SummaryCards';
 import { BoxesTable } from '../components/boxes/BoxesTable';
 import { ItemsTable } from '../components/items/ItemsTable';
-import { READ_ONLY_STATUSES, STATUS_COLOR, STATUS_LABEL } from '../constants/batch';
+import { READ_ONLY_STATUSES, STATUS_COLOR, statusLabelKey } from '../constants/batch';
 
 export default function BatchDetailPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { batchId } = useParams<{ batchId: string }>();
   const id = Number(batchId);
 
@@ -38,11 +40,11 @@ export default function BatchDetailPage() {
       setItems(loadedItems);
       setBoxes(loadedBoxes);
     } catch (error) {
-      message.error(errorMessage(error, 'Не удалось загрузить партию'));
+      message.error(errorMessage(error, t('batch.detail.loadedError')));
     } finally {
       setLoading(false);
     }
-  }, [id, message]);
+  }, [id, message, t]);
 
   useEffect(() => {
     if (Number.isFinite(id) && id > 0) {
@@ -51,20 +53,20 @@ export default function BatchDetailPage() {
   }, [id, load]);
 
   if (!Number.isFinite(id) || id <= 0) {
-    return <Alert type="error" showIcon message="Некорректный идентификатор партии" />;
+    return <Alert type="error" showIcon message={t('batch.detail.badId')} />;
   }
 
   if (!batch) {
     return (
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/')}>
-          К списку партий
+          {t('common.back')}
         </Button>
         <Alert
           type="info"
           showIcon
-          message="Загружаем партию..."
-          description="Если сообщения об ошибках нет, партия могла быть удалена."
+          message={t('batch.detail.loadingTitle')}
+          description={t('batch.detail.loadingText')}
         />
       </Space>
     );
@@ -77,23 +79,23 @@ export default function BatchDetailPage() {
       <Space align="center" style={{ width: '100%', justifyContent: 'space-between' }} wrap>
         <Space align="center" wrap>
           <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/')}>
-            назад
+            {t('common.back')}
           </Button>
           <Typography.Title level={3} className="page-title" style={{ margin: 0 }}>
             {batch.name}
           </Typography.Title>
-          <Tag color={STATUS_COLOR[batch.status]}>{STATUS_LABEL[batch.status]}</Tag>
+          <Tag color={STATUS_COLOR[batch.status]}>{t(statusLabelKey(batch.status))}</Tag>
         </Space>
         <Space wrap>
           <Button icon={<ReloadOutlined />} onClick={() => void load()} loading={loading}>
-            Пересчитать
+            {t('common.recalculate')}
           </Button>
           <Button
             icon={<EditOutlined />}
             onClick={() => setEditOpen(true)}
             disabled={readOnly}
           >
-            Настройки партии
+            {t('batch.detail.settings')}
           </Button>
           <ExportButton batchId={batch.id} type="primary" />
         </Space>
@@ -103,8 +105,8 @@ export default function BatchDetailPage() {
         <Alert
           type="warning"
           showIcon
-          message="Партия закрыта: изменения заблокированы"
-          description="Себестоимость зафиксирована. Чтобы править, смените статус на «Черновик» или «В пути»."
+          message={t('batch.detail.readOnlyTitle')}
+          description={t('batch.detail.readOnlyText')}
         />
       ) : null}
 
@@ -115,7 +117,7 @@ export default function BatchDetailPage() {
         items={[
           {
             key: 'items',
-            label: `Товары (${items.length})`,
+            label: t('batch.detail.tabItems', { total: items.length }),
             children: (
               <ItemsTable
                 batch={batch}
@@ -129,7 +131,7 @@ export default function BatchDetailPage() {
           },
           {
             key: 'boxes',
-            label: `Коробки карго (${boxes.length})`,
+            label: t('batch.detail.tabBoxes', { total: boxes.length }),
             children: (
               <BoxesTable
                 batch={batch}

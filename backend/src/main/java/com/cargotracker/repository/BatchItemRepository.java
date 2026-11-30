@@ -28,7 +28,8 @@ public interface BatchItemRepository extends JpaRepository<BatchItem, Long> {
                    sum(i.chinaShippingCostLocal)            as chinaShipping,
                    sum(i.buyerCommissionCostLocal)          as commission,
                    sum(i.cargoCostPerUnitLocal * i.quantity) as cargo,
-                   sum(i.weightKgPerUnit * i.quantity)      as netWeight
+                   sum(i.weightKgPerUnit * i.quantity)      as netWeight,
+                   sum(i.unitVolumeCbm * i.quantity)         as netVolume
             from BatchItem i
             where i.batch.id = :batchId
             """)

@@ -15,6 +15,10 @@ public record CostSummaryDto(
         BigDecimal cargoCost,
         BigDecimal totalCost,
         BigDecimal netWeightKg,
-        BigDecimal grossWeightKg
+        BigDecimal grossWeightKg,
+        /** Чистый объём всех позиций (unitVolumeCbm * quantity), м³. */
+        BigDecimal netVolumeCbm,
+        /** Суммарный объём карго-коробок партии, м³. */
+        BigDecimal boxVolumeCbm
 ) {
 }

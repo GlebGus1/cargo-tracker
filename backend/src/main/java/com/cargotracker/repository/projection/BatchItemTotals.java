@@ -19,4 +19,7 @@ public interface BatchItemTotals {
     BigDecimal getCargo();
 
     BigDecimal getNetWeight();
+
+    /** Сумма unitVolumeCbm * quantity по всем позициям — база для тарифа $/м³. */
+    BigDecimal getNetVolume();
 }

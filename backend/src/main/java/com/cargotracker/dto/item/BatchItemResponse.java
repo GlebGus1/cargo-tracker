@@ -18,6 +18,8 @@ public record BatchItemResponse(
         BigDecimal chinaShippingCny,
         BigDecimal weightKgPerUnit,
         BigDecimal netWeightKg,
+        BigDecimal unitVolumeCbm,
+        BigDecimal netVolumeCbm,
         String chinaTrackingNo,
         String comment,
         BigDecimal costPerUnitLocal,
@@ -29,12 +31,17 @@ public record BatchItemResponse(
     public static BatchItemResponse from(BatchItem i) {
         BigDecimal net = i.getWeightKgPerUnit().multiply(BigDecimal.valueOf(i.getQuantity()))
                 .setScale(3, java.math.RoundingMode.HALF_UP);
+        BigDecimal unitVolume = i.getUnitVolumeCbm() == null
+                ? BigDecimal.ZERO.setScale(6, java.math.RoundingMode.HALF_UP) : i.getUnitVolumeCbm();
+        BigDecimal netVolume = unitVolume.multiply(BigDecimal.valueOf(i.getQuantity()))
+                .setScale(6, java.math.RoundingMode.HALF_UP);
         return new BatchItemResponse(
                 i.getId(), i.getBatch().getId(),
                 i.getBox() == null ? null : i.getBox().getId(),
                 i.getBox() == null ? null : i.getBox().getBoxNumber(),
                 i.getName(), i.getSku(), i.getUnitPriceCny(), i.getQuantity(),
                 i.getChinaShippingCny(), i.getWeightKgPerUnit(), net,
+                unitVolume, netVolume,
                 i.getChinaTrackingNo(), i.getComment(),
                 i.getCostPerUnitLocal(), i.getCargoCostPerUnitLocal(), i.getTotalCostLocal(),
                 i.getCreatedAt());

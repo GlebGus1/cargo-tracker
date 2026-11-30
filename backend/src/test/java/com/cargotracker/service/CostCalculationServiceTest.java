@@ -2,6 +2,7 @@ package com.cargotracker.service;
 
 import com.cargotracker.dto.batch.CostSummaryDto;
 import com.cargotracker.entity.BatchItem;
+import com.cargotracker.entity.BillingType;
 import com.cargotracker.entity.CargoBox;
 import com.cargotracker.entity.PurchaseBatch;
 import com.cargotracker.repository.BatchItemRepository;
@@ -169,6 +170,141 @@ class CostCalculationServiceTest {
         assertThat(summary.totalCost()).isEqualByComparingTo("0.00");
         verify(batchItemRepository, never()).saveAll(any());
         verify(cargoBoxRepository, never()).saveAll(any());
+    }
+
+    @Test
+    @DisplayName("BY_VOLUME: коробка 0.8 м³ * 120$ даёт 111$, доля делится по чистому объёму позиций")
+    void recalculateByVolumeSplitsByVolume() {
+        CargoBox volumeBox = CargoBox.builder()
+                .id(10L).boxNumber("CARGO-V1")
+                .billingType(BillingType.BY_VOLUME)
+                .grossWeightKg(new BigDecimal("20.000"))
+                .volumeCbm(new BigDecimal("0.8000"))
+                .tariffPerKgUsd(new BigDecimal("120.0000"))   // $ за м³
+                .packingUsd(new BigDecimal("5.00"))
+                .insuranceUsd(new BigDecimal("10.00"))
+                .build();
+        BatchItem voluminous = withVolume(light, "0.020000");   // 10 шт * 0.02 = 0.2 м³
+        BatchItem bulky = withVolume(heavy, "0.120000");        // 5 шт * 0.12 = 0.6 м³
+        voluminous.setBox(volumeBox);
+        bulky.setBox(volumeBox);
+
+        when(purchaseBatchRepository.findById(1L)).thenReturn(Optional.of(batch));
+        when(batchItemRepository.findAllByBatchId(1L)).thenReturn(List.of(voluminous, bulky));
+        when(cargoBoxRepository.findByBatchIdOrderByIdAsc(1L)).thenReturn(List.of(volumeBox));
+
+        CostSummaryDto summary = service.recalculateBatch(1L);
+
+        // 0.8 м³ * 120$ + 5$ + 10$ = 111$ -> 11100 местных
+        assertThat(volumeBox.getCargoCostUsd()).isEqualByComparingTo("111.00");
+        assertThat(volumeBox.getCargoCostLocal()).isEqualByComparingTo("11100.00");
+        assertThat(volumeBox.getDensityKgPerCbm()).isEqualByComparingTo("25.00");
+        assertThat(volumeBox.isBulkyCargo()).isTrue();   // 25 кг/м³ — груз объёмный
+
+        assertThat(voluminous.getCargoCostPerUnitLocal()).isEqualByComparingTo("277.50");  // 2775 / 10
+        assertThat(bulky.getCargoCostPerUnitLocal()).isEqualByComparingTo("1665.00");      // 8325 / 5
+
+        assertThat(summary.netVolumeCbm()).isEqualByComparingTo("0.800000");
+        assertThat(summary.boxVolumeCbm()).isEqualByComparingTo("0.8000");
+        assertThat(summary.cargoCost()).isEqualByComparingTo("11100.00");
+    }
+
+    @Test
+    @DisplayName("BY_VOLUME без объёмов у позиций: fallback на вес, деления на ноль нет")
+    void byVolumeFallsBackToWeight() {
+        CargoBox volumeBox = CargoBox.builder()
+                .id(10L).boxNumber("CARGO-V2")
+                .billingType(BillingType.BY_VOLUME)
+                .grossWeightKg(new BigDecimal("20.000"))
+                .volumeCbm(new BigDecimal("0.5000"))
+                .tariffPerKgUsd(new BigDecimal("100.0000"))
+                .packingUsd(BigDecimal.ZERO)
+                .insuranceUsd(BigDecimal.ZERO)
+                .build();
+        light.setBox(volumeBox);
+        heavy.setBox(volumeBox);
+
+        when(purchaseBatchRepository.findById(1L)).thenReturn(Optional.of(batch));
+        when(batchItemRepository.findAllByBatchId(1L)).thenReturn(List.of(light, heavy));
+        when(cargoBoxRepository.findByBatchIdOrderByIdAsc(1L)).thenReturn(List.of(volumeBox));
+
+        service.recalculateBatch(1L);
+
+        // база по объёму = 0 -> делим по чистому весу: 5 кг и 15 кг из 20
+        assertThat(light.getCargoCostPerUnitLocal()).isEqualByComparingTo("125.00");
+        assertThat(heavy.getCargoCostPerUnitLocal()).isEqualByComparingTo("750.00");
+        assertThat(volumeBox.getCargoCostUsd()).isEqualByComparingTo("50.00");
+    }
+
+    @Test
+    @DisplayName("Ни веса, ни объёма: стоимость коробки делится поровну по количеству")
+    void withoutWeightAndVolumeSplitsByQuantity() {
+        CargoBox volumeBox = CargoBox.builder()
+                .id(10L).boxNumber("CARGO-V3")
+                .billingType(BillingType.BY_VOLUME)
+                .volumeCbm(new BigDecimal("0.5000"))
+                .tariffPerKgUsd(new BigDecimal("100.0000"))
+                .packingUsd(BigDecimal.ZERO)
+                .insuranceUsd(BigDecimal.ZERO)
+                .build();
+        BatchItem first = BatchItem.builder().id(300L).name("Первый").quantity(3)
+                .unitPriceCny(new BigDecimal("10.0000")).chinaShippingCny(BigDecimal.ZERO)
+                .weightKgPerUnit(BigDecimal.ZERO).build();
+        BatchItem second = BatchItem.builder().id(301L).name("Второй").quantity(1)
+                .unitPriceCny(new BigDecimal("10.0000")).chinaShippingCny(BigDecimal.ZERO)
+                .weightKgPerUnit(BigDecimal.ZERO).build();
+        first.setBox(volumeBox);
+        second.setBox(volumeBox);
+
+        when(purchaseBatchRepository.findById(1L)).thenReturn(Optional.of(batch));
+        when(batchItemRepository.findAllByBatchId(1L)).thenReturn(List.of(first, second));
+        when(cargoBoxRepository.findByBatchIdOrderByIdAsc(1L)).thenReturn(List.of(volumeBox));
+
+        service.recalculateBatch(1L);
+
+        // 50$ * 100 = 5000 местных: 3/4 и 1/4, а на штуку — одинаково (3 шт и 1 шт)
+        assertThat(first.getCargoCostPerUnitLocal()).isEqualByComparingTo("1250.00");
+        assertThat(second.getCargoCostPerUnitLocal()).isEqualByComparingTo("1250.00");
+    }
+
+    @Test
+    @DisplayName("Габариты 60×40×33 см превращаются в объём 0.0792 м³ и плотность")
+    void dimensionsBecomeVolumeAndDensity() {
+        CargoBox measured = CargoBox.builder()
+                .id(11L).boxNumber("CARGO-M1")
+                .grossWeightKg(new BigDecimal("19.800"))
+                .lengthCm(new BigDecimal("60"))
+                .widthCm(new BigDecimal("40"))
+                .heightCm(new BigDecimal("33"))
+                .tariffPerKgUsd(new BigDecimal("4.0000"))
+                .packingUsd(BigDecimal.ZERO)
+                .insuranceUsd(BigDecimal.ZERO)
+                .build();
+        measured.applyVolumeFromDimensions();
+
+        assertThat(measured.getVolumeCbm()).isEqualByComparingTo("0.0792");
+        assertThat(measured.getDensityKgPerCbm()).isEqualByComparingTo("250.00");
+        assertThat(measured.isBulkyCargo()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Без габаритов объём можно ввести вручную — математика его не затирает")
+    void manualVolumeIsKeptWithoutDimensions() {
+        CargoBox manual = CargoBox.builder()
+                .id(12L).boxNumber("CARGO-M2")
+                .lengthCm(new BigDecimal("60"))   // одного габарита недостаточно
+                .widthCm(new BigDecimal("40"))
+                .volumeCbm(new BigDecimal("0.3500"))
+                .build();
+        manual.applyVolumeFromDimensions();
+
+        assertThat(manual.hasAllDimensions()).isFalse();
+        assertThat(manual.getVolumeCbm()).isEqualByComparingTo("0.3500");
+    }
+
+    private BatchItem withVolume(BatchItem item, String unitVolume) {
+        item.setUnitVolumeCbm(new BigDecimal(unitVolume));
+        return item;
     }
 
     private BatchItem findById(List<BatchItem> items, Long id) {

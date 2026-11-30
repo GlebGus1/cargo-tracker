@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import i18n from '../i18n';
 import { authApi } from '../api/auth.api';
 import { errorMessage } from '../api/client';
 import { tokenStore } from '../api/tokenStore';
@@ -46,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         applySession(await authApi.login({ usernameOrEmail, password }));
       } catch (error) {
-        throw new Error(errorMessage(error, 'Не удалось войти'));
+        throw new Error(errorMessage(error, i18n.t('auth.login.errorFallback')));
       }
     },
     [applySession],
@@ -57,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         applySession(await authApi.register({ username, email, password }));
       } catch (error) {
-        throw new Error(errorMessage(error, 'Не удалось зарегистрироваться'));
+        throw new Error(errorMessage(error, i18n.t('auth.register.errorFallback')));
       }
     },
     [applySession],

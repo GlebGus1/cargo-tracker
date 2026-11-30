@@ -1,13 +1,19 @@
-import type { BatchStatus } from '../api/types';
+import type { BatchStatus, BillingType } from '../api/types';
 
-export const STATUS_LABEL: Record<BatchStatus, string> = {
-  DRAFT: 'Черновик',
-  PURCHASING: 'Выкуп товара',
-  IN_TRANSIT: 'В пути (карго)',
-  RECEIVED: 'Принято на склад',
-  CLOSED: 'Закрыта',
-  CANCELLED: 'Отменена',
-};
+/**
+ * Справочники статусов и типов тарификации.
+ *
+ * Подписи держат не здесь, а в словарях i18n (ключи `batch.status.*`
+ * и `boxes.billing.*`) — тут только значения и цвета Ant Design.
+ */
+export const STATUS_VALUES: BatchStatus[] = [
+  'DRAFT',
+  'PURCHASING',
+  'IN_TRANSIT',
+  'RECEIVED',
+  'CLOSED',
+  'CANCELLED',
+];
 
 export const STATUS_COLOR: Record<BatchStatus, string> = {
   DRAFT: 'default',
@@ -18,9 +24,20 @@ export const STATUS_COLOR: Record<BatchStatus, string> = {
   CANCELLED: 'error',
 };
 
-export const STATUS_OPTIONS: { value: BatchStatus; label: string }[] = (
-  Object.keys(STATUS_LABEL) as BatchStatus[]
-).map((value) => ({ value, label: STATUS_LABEL[value] }));
+/** Ключ перевода для статуса партии. */
+export function statusLabelKey(status: BatchStatus): string {
+  return `batch.status.${status}`;
+}
+
+export const BILLING_VALUES: BillingType[] = ['BY_WEIGHT', 'BY_VOLUME'];
+
+/** Ключ перевода для типа тарификации коробки. */
+export function billingLabelKey(billingType: BillingType | undefined | null): string {
+  return `boxes.billing.${billingType ?? 'BY_WEIGHT'}`;
+}
+
+/** Плотность ниже этой отметки — груз объёмный (считаем его по м³). */
+export const BULKY_DENSITY_THRESHOLD = 100;
 
 /** Закрытую и отменённую партию бэкенд не даёт менять — зеркалим правило на фронте. */
 export const READ_ONLY_STATUSES: BatchStatus[] = ['CLOSED', 'CANCELLED'];

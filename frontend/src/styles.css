@@ -37,3 +37,34 @@ body {
 .nowrap {
   white-space: nowrap;
 }
+
+/* Переключатель языка на страницах входа/регистрации (фон — светлый, не шапка). */
+.auth-page {
+  position: relative;
+}
+
+.auth-lang-switch {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+}
+
+/* Подсказки под таблицами и в формах (объём, плотность, формулы). */
+.hint-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #7a7a7a;
+}
+
+.volume-cell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0 12px;
+}

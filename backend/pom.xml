@@ -94,6 +94,14 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- In-memory БД только для интеграционного теста объёма/тарифов (в runtime не участвует).
+             Версия зафиксирована: в локальном репозитории Maven есть именно 2.1.214. -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>2.1.214</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

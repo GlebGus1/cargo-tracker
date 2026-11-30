@@ -13,13 +13,19 @@ import java.util.Map;
 
 /**
  * Чистая математика себестоимости. Ни БД, ни Spring — только BigDecimal.
- * Благодаря этому расчёт можно тестировать как обычный unit-тест.
+ * Благодаря этому формулу можно менять и тестировать как обычный unit-тест.
  *
- * Формула на позицию (всё в локальной валюте партии):
+ * Стоимость карго-коробки (база считается в USD):
+ *   BY_WEIGHT: freight = grossWeightKg * tariffUsd   (тариф $ за кг)
+ *   BY_VOLUME: freight = volumeCbm     * tariffUsd   (тариф $ за м³)
+ *   boxTotal   = freight + packingUsd + insuranceUsd
+ *
+ * Позиция (все деньги — в локальной валюте партии):
  *   goods      = unitPriceCny * qty * rateCny
  *   shipping   = chinaShippingCny * rateCny
  *   commission = (goodsCny + shippingCny) * commissionPercent / 100 * rateCny
- *   cargo      = доля коробки, распределённая пропорционально чистому весу позиции
+ *   cargo      = доля коробки, распределённая по чистому весу (BY_WEIGHT)
+ *                или по чистому объёму (BY_VOLUME) позиции
  *   total      = goods + shipping + commission + cargo
  *   perUnit    = total / qty
  */
@@ -31,6 +37,7 @@ public class CostCalculator {
     /** Финальный масштаб денег: 2 знака, округление HALF_UP (как в кассе). */
     public static final int MONEY_SCALE = 2;
     public static final int WEIGHT_SCALE = 3;
+    public static final int VOLUME_SCALE = 6;
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     public static final BigDecimal ZERO_MONEY = BigDecimal.ZERO.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
@@ -47,12 +54,27 @@ public class CostCalculator {
     ) {
     }
 
-    /** Стоимость карго-доставки коробки в USD: вес брутто * тариф + упаковка + страховка. */
+    /**
+     * Полная стоимость карго-доставки коробки в USD:
+     * база тарификации (вес брутто либо объём) * тариф + упаковка + страховка.
+     */
     public BigDecimal boxCargoCostUsd(CargoBox box) {
-        BigDecimal freight = nz(box.getGrossWeightKg()).multiply(nz(box.getTariffPerKgUsd()))
-                .setScale(CALC_SCALE, RoundingMode.HALF_UP);
-        return freight.add(nz(box.getPackingUsd())).add(nz(box.getInsuranceUsd()))
+        return boxFreightUsd(box).add(nz(box.getPackingUsd())).add(nz(box.getInsuranceUsd()))
                 .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * База фрахта в USD без упаковки и страховки:
+     * grossWeightKg * тариф при BY_WEIGHT, volumeCbm * тариф при BY_VOLUME.
+     */
+    public BigDecimal boxFreightUsd(CargoBox box) {
+        BigDecimal base = box.isChargedByVolume() ? nz(box.getVolumeCbm()) : nz(box.getGrossWeightKg());
+        return base.multiply(nz(box.getTariffPerKgUsd())).setScale(CALC_SCALE, RoundingMode.HALF_UP);
+    }
+
+    /** Плотность коробки, кг/м³ (0, если объём не задан — деления на ноль не будет). */
+    public BigDecimal boxDensityKgPerCbm(CargoBox box) {
+        return box.getDensityKgPerCbm();
     }
 
     /** Перевод суммы из USD в локальную валюту партии. */
@@ -66,38 +88,60 @@ public class CostCalculator {
                 .setScale(WEIGHT_SCALE, RoundingMode.HALF_UP);
     }
 
+    /** Чистый объём позиции, м³: объём 1 шт. * количество. */
+    public BigDecimal netVolume(BatchItem item) {
+        return nz(item.getUnitVolumeCbm()).multiply(BigDecimal.valueOf(item.getQuantity()))
+                .setScale(VOLUME_SCALE, RoundingMode.HALF_UP);
+    }
+
+    /** Деление стоимости коробки по классике — пропорционально чистому весу. */
+    public Map<Long, BigDecimal> splitBoxCostLocal(BigDecimal boxCostLocal, List<BatchItem> boxItems) {
+        return splitBoxCostLocal(null, boxCostLocal, boxItems);
+    }
+
     /**
-     * Делит стоимость коробки между позициями пропорционально их чистому весу.
-     * Если вес у всех позиций нулевой (например, вес ещё не заполнен), делим
-     * пропорционально количеству, чтобы стоимость доставки не «терялась».
+     * Делит стоимость коробки между позициями с учётом типа тарификации коробки:
+     * BY_VOLUME — пропорционально чистому объёму (unitVolumeCbm * quantity),
+     * BY_WEIGHT — пропорционально чистому весу (weightKgPerUnit * quantity).
+     * Если базы нет (объём у всех позиций нулевой), включается fallback
+     * вес -> количество, чтобы стоимость доставки не «терялась»
+     * и никогда не возникало деления на ноль.
      *
      * @return map: id позиции -> её денежная доля коробки (округлена до копеек)
      */
-    public Map<Long, BigDecimal> splitBoxCostLocal(BigDecimal boxCostLocal, List<BatchItem> boxItems) {
+    public Map<Long, BigDecimal> splitBoxCostLocal(CargoBox box, BigDecimal boxCostLocal, List<BatchItem> boxItems) {
         Map<Long, BigDecimal> shares = new LinkedHashMap<>();
         if (boxItems == null || boxItems.isEmpty()) {
             return shares;
         }
-        BigDecimal weightBase = boxItems.stream().map(this::netWeight).reduce(BigDecimal.ZERO, BigDecimal::add);
-        boolean byWeight = weightBase.signum() > 0;
-        int quantityBase = byWeight ? 0 : boxItems.stream().mapToInt(BatchItem::getQuantity).sum();
         BigDecimal cost = nz(boxCostLocal);
+        BigDecimal volumeBase = boxItems.stream().map(this::netVolume).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal weightBase = boxItems.stream().map(this::netWeight).reduce(BigDecimal.ZERO, BigDecimal::add);
+        int quantityBase = boxItems.stream().mapToInt(BatchItem::getQuantity).sum();
+
+        boolean byVolume = box != null && box.isChargedByVolume() && volumeBase.signum() > 0;
+        boolean byWeight = !byVolume && weightBase.signum() > 0;
 
         for (BatchItem item : boxItems) {
             BigDecimal share;
-            if (byWeight) {
-                share = cost.multiply(netWeight(item)).divide(weightBase, CALC_SCALE, RoundingMode.HALF_UP)
-                        .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+            if (byVolume) {
+                share = proportional(cost, netVolume(item), volumeBase);
+            } else if (byWeight) {
+                share = proportional(cost, netWeight(item), weightBase);
             } else if (quantityBase > 0) {
-                share = cost.multiply(BigDecimal.valueOf(item.getQuantity()))
-                        .divide(BigDecimal.valueOf(quantityBase), CALC_SCALE, RoundingMode.HALF_UP)
-                        .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+                share = proportional(cost, BigDecimal.valueOf(item.getQuantity()), BigDecimal.valueOf(quantityBase));
             } else {
                 share = ZERO_MONEY;
             }
             shares.put(item.getId(), share);
         }
         return shares;
+    }
+
+    /** Доля = сумма * (мера позиции / общая база); base > 0 гарантирован вызывающим кодом. */
+    private BigDecimal proportional(BigDecimal total, BigDecimal measure, BigDecimal base) {
+        return total.multiply(measure).divide(base, CALC_SCALE, RoundingMode.HALF_UP)
+                .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
     }
 
     /** Полный расчёт позиции с учётом доли карго. */

@@ -17,8 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Карго-коробки партии. При изменении веса брутто, тарифа, упаковки или страховки
- * пересчитывается вся партия: меняется база распределения по чистому весу.
+ * Карго-коробки партии. При изменении веса брутто, объёма, тарифа, типа
+ * тарификации, упаковки или страховки пересчитывается вся партия: меняется
+ * база распределения (чистый вес позиций либо их чистый объём).
  */
 @Service
 @RequiredArgsConstructor
@@ -102,11 +103,17 @@ public class CargoBoxService {
     private void applyRequest(CargoBox box, CargoBoxRequest request) {
         box.setBoxNumber(request.boxNumber().trim());
         box.setGrossWeightKg(request.grossWeightKg());
-        box.setTariffPerKgUsd(request.tariffPerKgUsd());
+        box.setTariffPerKgUsd(request.tariff());
+        box.setBillingType(request.billingTypeOrDefault());
         box.setPackingUsd(request.packingUsd());
         box.setInsuranceUsd(request.insuranceUsd());
         box.setLengthCm(request.lengthCm());
         box.setWidthCm(request.widthCm());
         box.setHeightCm(request.heightCm());
+        // Ручной объём используем только если габаритов нет — иначе правит математика.
+        if (!box.hasAllDimensions() && request.volumeCbm() != null) {
+            box.setVolumeCbm(request.volumeCbm().setScale(CargoBox.VOLUME_SCALE, java.math.RoundingMode.HALF_UP));
+        }
+        box.applyVolumeFromDimensions();
     }
 }

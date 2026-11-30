@@ -14,4 +14,7 @@ public interface BatchBoxTotals {
     BigDecimal getGrossWeight();
 
     BigDecimal getNetWeight();
+
+    /** Сумма volumeCbm по коробкам партии, м³. */
+    BigDecimal getVolume();
 }

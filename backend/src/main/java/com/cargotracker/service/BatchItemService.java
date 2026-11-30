@@ -96,6 +96,9 @@ public class BatchItemService {
         item.setQuantity(request.quantity());
         item.setChinaShippingCny(request.chinaShippingCny());
         item.setWeightKgPerUnit(request.weightKgPerUnit());
+        item.setUnitVolumeCbm(request.unitVolumeCbm() == null
+                ? java.math.BigDecimal.ZERO.setScale(6, java.math.RoundingMode.HALF_UP)
+                : request.unitVolumeCbm().setScale(6, java.math.RoundingMode.HALF_UP));
         item.setChinaTrackingNo(request.chinaTrackingNo());
         item.setComment(request.comment());
     }

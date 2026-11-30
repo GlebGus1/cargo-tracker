@@ -71,10 +71,18 @@ public class BatchItem {
     @Builder.Default
     private BigDecimal chinaShippingCny = BigDecimal.ZERO;
 
-    /** Вес 1 шт. нетто, кг. Именно он участвует в распределении стоимости коробки. */
+    /** Вес 1 шт. нетто, кг. Участвует в распределении стоимости коробки при BY_WEIGHT. */
     @Column(name = "weight_kg_per_unit", nullable = false, precision = 18, scale = 6)
     @Builder.Default
     private BigDecimal weightKgPerUnit = BigDecimal.ZERO;
+
+    /**
+     * Объём 1 шт. нетто, м³. Участвует в распределении стоимости коробки при BY_VOLUME.
+     * Пример: коробка 40×30×20 см = 0.024 м³ на 1 штуку.
+     */
+    @Column(name = "unit_volume_cbm", nullable = false, precision = 18, scale = 6)
+    @Builder.Default
+    private BigDecimal unitVolumeCbm = BigDecimal.ZERO.setScale(6, java.math.RoundingMode.HALF_UP);
 
     /** Трек-номер внутренней доставки по Китаю. */
     @Column(name = "china_tracking_no", length = 80)

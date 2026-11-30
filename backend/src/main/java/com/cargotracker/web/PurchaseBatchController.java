@@ -9,6 +9,7 @@ import com.cargotracker.service.PurchaseBatchService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -68,13 +70,22 @@ public class PurchaseBatchController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Экспорт партии в .xlsx: фронтенд скачивает файл как Blob. */
-    @GetMapping("/{batchId}/export")
-    public ResponseEntity<byte[]> export(@AuthenticationPrincipal AuthUser authUser, @PathVariable Long batchId) {
-        ExcelFile file = excelExportService.exportBatch(authUser.id(), batchId);
+    /**
+     * Экспорт партии в .xlsx: фронтенд скачивает файл как Blob.
+     * ?lang=ru|en|zh — подписи колонок и сводки на выбранном языке.
+     */
+    @GetMapping({"/{batchId}/export", "/{batchId}/export/excel"})
+    public ResponseEntity<byte[]> export(@AuthenticationPrincipal AuthUser authUser,
+                                        @PathVariable Long batchId,
+                                        @RequestParam(name = "lang", required = false, defaultValue = "ru") String lang) {
+        ExcelFile file = excelExportService.exportBatch(authUser.id(), batchId, lang);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(XLSX);
-        headers.setContentDispositionFormData("attachment", file.fileName());
+        // filename* (RFC 5987) нужен, чтобы китайское имя партии не превратилось в «?????».
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(file.fileName(), java.nio.charset.StandardCharsets.UTF_8)
+                .build();
+        headers.setContentDisposition(disposition);
         return ResponseEntity.ok().headers(headers).body(file.content());
     }
 }

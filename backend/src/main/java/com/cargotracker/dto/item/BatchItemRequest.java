@@ -40,6 +40,11 @@ public record BatchItemRequest(
         @Digits(integer = 10, fraction = 6)
         BigDecimal weightKgPerUnit,
 
+        /** Объём 1 шт. нетто, м³. Нужен для тарификации коробки BY_VOLUME; null = 0. */
+        @DecimalMin(value = "0", message = "Объём не может быть отрицательным")
+        @Digits(integer = 10, fraction = 6)
+        BigDecimal unitVolumeCbm,
+
         @Size(max = 80)
         String chinaTrackingNo,
 

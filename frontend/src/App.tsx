@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { Spin } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { ProtectedRoute } from './auth/ProtectedRoute';
 import { AppLayout } from './components/AppLayout';
 
@@ -19,6 +20,8 @@ function LazyFallback() {
 
 /** Маршруты: открытые страницы входа и защищённая область с партиями. */
 export function AppRoutes() {
+  const { t } = useTranslation();
+
   return (
     <Suspense fallback={<LazyFallback />}>
       <Routes>
@@ -34,7 +37,7 @@ export function AppRoutes() {
           <Route path="/" element={<BatchesPage />} />
           <Route path="/batches/:batchId" element={<BatchDetailPage />} />
         </Route>
-        <Route path="*" element={<div style={{ padding: 32 }}>Страница не найдена</div>} />
+        <Route path="*" element={<div style={{ padding: 32 }}>{t('app.notFound')}</div>} />
       </Routes>
     </Suspense>
   );

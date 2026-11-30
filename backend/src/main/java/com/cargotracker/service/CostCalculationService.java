@@ -57,7 +57,9 @@ public class CostCalculationService {
         return new CostSummaryDto(items.getItemsCount(), boxes.getBoxesCount(),
                 goods, shipping, commission, cargo, total,
                 CostCalculator.zeroIfNull(items.getNetWeight()),
-                CostCalculator.zeroIfNull(boxes.getGrossWeight()));
+                CostCalculator.zeroIfNull(boxes.getGrossWeight()),
+                CostCalculator.zeroIfNull(items.getNetVolume()),
+                CostCalculator.zeroIfNull(boxes.getVolume()));
     }
 
     /**
@@ -81,6 +83,7 @@ public class CostCalculationService {
         BigDecimal commission = BigDecimal.ZERO;
         BigDecimal cargo = BigDecimal.ZERO;
         BigDecimal netWeight = BigDecimal.ZERO;
+        BigDecimal netVolume = BigDecimal.ZERO;
 
         for (BatchItem item : items) {
             BigDecimal share = cargoShareByItemId.getOrDefault(item.getId(), CostCalculator.ZERO_MONEY);
@@ -98,17 +101,20 @@ public class CostCalculationService {
             commission = commission.add(costing.buyerCommissionCost());
             cargo = cargo.add(costing.cargoCost());
             netWeight = netWeight.add(calculator.netWeight(item));
+            netVolume = netVolume.add(calculator.netVolume(item));
         }
         batchItemRepository.saveAll(items);
 
         BigDecimal grossWeight = boxes.stream().map(CargoBox::getGrossWeightKg)
+                .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal boxVolume = boxes.stream().map(CargoBox::getVolumeCbm)
                 .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
 
         return new CostSummaryDto(items.size(), boxes.size(),
                 calculator.zeroIfNull(goods), calculator.zeroIfNull(shipping),
                 calculator.zeroIfNull(commission), calculator.zeroIfNull(cargo),
                 goods.add(shipping).add(commission).add(cargo),
-                netWeight, grossWeight);
+                netWeight, grossWeight, netVolume, boxVolume);
     }
 
     /**
@@ -120,6 +126,10 @@ public class CostCalculationService {
         List<CargoBox> changed = new ArrayList<>();
 
         for (CargoBox box : boxes) {
+            // Старые строки БД могли быть записаны без объёма: пересчитываем из габаритов,
+            // иначе тариф BY_VOLUME даст ноль.
+            box.applyVolumeFromDimensions();
+
             List<BatchItem> boxItems = items.stream()
                     .filter(item -> Objects.equals(boxId(item), box.getId()))
                     .toList();
@@ -134,7 +144,7 @@ public class CostCalculationService {
             box.setNetWeightKg(boxNetWeight);
             changed.add(box);
 
-            shareByItemId.putAll(calculator.splitBoxCostLocal(costLocal, boxItems));
+            shareByItemId.putAll(calculator.splitBoxCostLocal(box, costLocal, boxItems));
         }
         cargoBoxRepository.saveAll(changed);
         return shareByItemId;
@@ -148,6 +158,6 @@ public class CostCalculationService {
     private CostSummaryDto emptySummary() {
         return new CostSummaryDto(0, 0, CostCalculator.ZERO_MONEY, CostCalculator.ZERO_MONEY,
                 CostCalculator.ZERO_MONEY, CostCalculator.ZERO_MONEY, CostCalculator.ZERO_MONEY,
-                BigDecimal.ZERO, BigDecimal.ZERO);
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
     }
 }

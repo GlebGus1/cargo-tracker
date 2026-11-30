@@ -10,6 +10,9 @@ export type BatchStatus =
   | 'CLOSED'
   | 'CANCELLED';
 
+/** Способ тарификации коробки: по весу ($/кг) или по объёму ($/м³). */
+export type BillingType = 'BY_WEIGHT' | 'BY_VOLUME';
+
 export interface UserDto {
   id: number;
   username: string;
@@ -36,6 +39,10 @@ export interface CostSummaryDto {
   totalCost: number;
   netWeightKg: number;
   grossWeightKg: number;
+  /** Чистый объём всех позиций, м³. */
+  netVolumeCbm: number;
+  /** Суммарный объём карго-коробок партии, м³. */
+  boxVolumeCbm: number;
 }
 
 export interface BatchResponse {
@@ -77,6 +84,10 @@ export interface BatchItemResponse {
   chinaShippingCny: number;
   weightKgPerUnit: number;
   netWeightKg: number;
+  /** Объём одной штуки, м³ (0, если не задан). */
+  unitVolumeCbm: number;
+  /** unitVolumeCbm × quantity, м³. */
+  netVolumeCbm: number;
   chinaTrackingNo?: string | null;
   comment?: string | null;
   costPerUnitLocal: number;
@@ -92,6 +103,8 @@ export interface BatchItemRequestPayload {
   quantity: number;
   chinaShippingCny: number;
   weightKgPerUnit: number;
+  /** Необязательно: нужно для коробок с тарификацией BY_VOLUME. */
+  unitVolumeCbm?: number | null;
   chinaTrackingNo?: string | null;
   comment?: string | null;
   boxId?: number | null;
@@ -103,12 +116,22 @@ export interface CargoBoxResponse {
   boxNumber: string;
   grossWeightKg: number;
   netWeightKg: number;
+  /** Универсальное имя тарифа: $/кг при BY_WEIGHT, $/м³ при BY_VOLUME. */
+  tariffUsd: number;
+  /** Старое имя тарифа — оставлено бэкендом для обратной совместимости. */
   tariffPerKgUsd: number;
+  billingType: BillingType;
   packingUsd: number;
   insuranceUsd: number;
   lengthCm?: number | null;
   widthCm?: number | null;
   heightCm?: number | null;
+  /** Объём коробки, м³: посчитан из габаритов или введён вручную. */
+  volumeCbm: number;
+  /** grossWeightKg / volumeCbm, кг/м³ (0, если объёма нет). */
+  densityKgPerCbm: number;
+  /** true, если объём есть и плотность < 100 кг/м³ (груз «объёмный»). */
+  bulkyCargo: boolean;
   cargoCostUsd: number;
   cargoCostLocal: number;
   itemsCount: number;
@@ -117,12 +140,18 @@ export interface CargoBoxResponse {
 export interface CargoBoxRequestPayload {
   boxNumber: string;
   grossWeightKg: number;
-  tariffPerKgUsd: number;
+  /** Новое имя тарифа. */
+  tariffUsd?: number;
+  /** Старое имя тарифа — принимаётся бэкендом. */
+  tariffPerKgUsd?: number;
+  billingType?: BillingType;
   packingUsd: number;
   insuranceUsd: number;
   lengthCm?: number | null;
   widthCm?: number | null;
   heightCm?: number | null;
+  /** Ручной объём, м³. Игнорируется бэкендом, если заданы все три габарита. */
+  volumeCbm?: number | null;
 }
 
 export interface ApiErrorResponse {

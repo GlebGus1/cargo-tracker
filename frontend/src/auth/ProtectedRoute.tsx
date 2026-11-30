@@ -1,5 +1,6 @@
 import { Spin } from 'antd';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 
@@ -11,12 +12,13 @@ import { useAuth } from './AuthContext';
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, checking } = useAuth();
   const location = useLocation();
+  const { t } = useTranslation();
 
   if (checking) {
     return (
       <div style={{ padding: 64, textAlign: 'center' }}>
         <Spin size="large" />
-        <div style={{ marginTop: 12, color: '#666' }}>Проверяем сессию...</div>
+        <div style={{ marginTop: 12, color: '#666' }}>{t('app.checkingSession')}</div>
       </div>
     );
   }

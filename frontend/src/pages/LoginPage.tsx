@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Alert, Button, Card, Form, Input, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 interface LoginFormValues {
   usernameOrEmail: string;
@@ -12,6 +14,7 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -25,7 +28,7 @@ export default function LoginPage() {
       await login(values.usernameOrEmail, values.password);
       navigate(from, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось войти');
+      setError(err instanceof Error ? err.message : t('auth.login.errorFallback'));
     } finally {
       setLoading(false);
     }
@@ -33,10 +36,13 @@ export default function LoginPage() {
 
   return (
     <div className="auth-page">
-      <Card className="auth-card" title="Вход в Cargo Tracker">
+      <div className="auth-lang-switch">
+        <LanguageSwitcher onDark={false} />
+      </div>
+      <Card className="auth-card" title={t('auth.login.title')}>
         {sessionExpired && (
           <Alert type="warning" showIcon style={{ marginBottom: 16 }}
-            message="Сессия истекла" description="Войдите заново, чтобы продолжить работу." />
+            message={t('auth.login.expiredTitle')} description={t('auth.login.expiredText')} />
         )}
         {error && (
           <Alert type="error" showIcon style={{ marginBottom: 16 }} message={error} />
@@ -44,28 +50,27 @@ export default function LoginPage() {
         <Form<LoginFormValues> layout="vertical" onFinish={onSubmit} requiredMark="optional">
           <Form.Item
             name="usernameOrEmail"
-            label="Логин или email"
-            rules={[{ required: true, message: 'Введите логин или email' }]}
+            label={t('auth.login.usernameOrEmail')}
+            rules={[{ required: true, message: t('validation.usernameRequired') }]}
           >
             <Input placeholder="admin" autoComplete="username" />
           </Form.Item>
           <Form.Item
             name="password"
-            label="Пароль"
-            rules={[{ required: true, message: 'Введите пароль' }]}
+            label={t('auth.login.password')}
+            rules={[{ required: true, message: t('validation.passwordRequired') }]}
           >
             <Input.Password placeholder="••••••" autoComplete="current-password" />
           </Form.Item>
           <Button type="primary" htmlType="submit" block loading={loading}>
-            Войти
+            {t('auth.login.submit')}
           </Button>
         </Form>
         <Typography.Paragraph style={{ marginTop: 16, marginBottom: 0 }}>
-          Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
+          {t('auth.login.noAccount')} <Link to="/register">{t('auth.login.registerLink')}</Link>
         </Typography.Paragraph>
         <Typography.Paragraph className="muted" style={{ marginTop: 12 }}>
-          Демо-доступ администратора задаётся в application.properties
-          (app.admin.username / app.admin.password).
+          {t('auth.login.hint')}
         </Typography.Paragraph>
       </Card>
     </div>

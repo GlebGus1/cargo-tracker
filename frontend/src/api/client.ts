@@ -1,4 +1,5 @@
 import axios, { AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
+import i18n from '../i18n';
 import { tokenStore } from './tokenStore';
 import type { ApiErrorResponse, AuthResponse } from './types';
 
@@ -72,24 +73,26 @@ api.interceptors.response.use(
 );
 
 /** Достать человекочитаемое сообщение ошибки из ответа бэкенда. */
-export function errorMessage(error: unknown, fallback = 'Ошибка запроса'): string {
+export function errorMessage(error: unknown, fallback?: string): string {
+  const t = (key: string) => i18n.t(key);
+  const defaultFallback = fallback ?? t('common.requestError');
   if (error instanceof AxiosError) {
     const body = error.response?.data as ApiErrorResponse | Blob | string | undefined;
     if (body && typeof body === 'object' && 'message' in body) {
-      return body.message ?? fallback;
+      return body.message ?? defaultFallback;
     }
     if (typeof body === 'string' && body.length > 0) {
       return body;
     }
     if (error.code === 'ECONNABORTED') {
-      return 'Сервер не отвечает: проверьте, что backend запущен на :8080';
+      return t('common.serverTimeout');
     }
     if (!error.response) {
-      return 'Сервер недоступен: backend на :8080 не запущен';
+      return t('common.serverUnavailable');
     }
-    return fallback;
+    return defaultFallback;
   }
-  return error instanceof Error ? error.message : fallback;
+  return error instanceof Error ? error.message : defaultFallback;
 }
 
 /** Ошибки валидации по полям (422) — чтобы подсветить их в форме Ant Design. */

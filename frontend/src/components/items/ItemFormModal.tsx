@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, App, Form, Input, InputNumber, Modal, Select } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { itemApi } from '../../api/item.api';
 import { errorMessage } from '../../api/client';
 import type { BatchItemRequestPayload, BatchItemResponse, BatchResponse, CargoBoxResponse } from '../../api/types';
-import { moneyValue, weightValue } from '../../utils/format';
+import { billingLabelKey } from '../../constants/batch';
+import { moneyValue, volumeValue, weightValue } from '../../utils/format';
 import { applyFieldErrors } from '../../utils/formErrors';
 
 interface ItemFormModalProps {
@@ -22,6 +24,7 @@ interface ItemFormValues {
   quantity: number;
   chinaShippingCny: number;
   weightKgPerUnit: number;
+  unitVolumeCbm?: number | null;
   chinaTrackingNo?: string | null;
   comment?: string | null;
   boxId?: number | null;
@@ -34,6 +37,7 @@ const DEFAULT_VALUES: ItemFormValues = {
   quantity: 1,
   chinaShippingCny: 0,
   weightKgPerUnit: 0,
+  unitVolumeCbm: null,
   chinaTrackingNo: '',
   comment: '',
   boxId: null,
@@ -41,6 +45,7 @@ const DEFAULT_VALUES: ItemFormValues = {
 
 export function ItemFormModal({ open, item, batch, boxes, onClose, onSaved }: ItemFormModalProps) {
   const { message } = App.useApp();
+  const { t } = useTranslation();
   const [form] = Form.useForm<ItemFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -57,6 +62,7 @@ export function ItemFormModal({ open, item, batch, boxes, onClose, onSaved }: It
             quantity: item.quantity,
             chinaShippingCny: item.chinaShippingCny,
             weightKgPerUnit: item.weightKgPerUnit,
+            unitVolumeCbm: item.unitVolumeCbm || null,
             chinaTrackingNo: item.chinaTrackingNo ?? '',
             comment: item.comment ?? '',
             boxId: item.boxId,
@@ -68,10 +74,13 @@ export function ItemFormModal({ open, item, batch, boxes, onClose, onSaved }: It
   const unitPrice = Form.useWatch('unitPriceCny', form);
   const quantity = Form.useWatch('quantity', form);
   const chinaShipping = Form.useWatch('chinaShippingCny', form);
+  const unitVolume = Form.useWatch('unitVolumeCbm', form);
+  const boxId = Form.useWatch('boxId', form);
   const preview = useMemo(
     () => buildPreview(batch, unitPrice, quantity, chinaShipping),
     [batch, unitPrice, quantity, chinaShipping],
   );
+  const selectedBox = boxes.find((box) => box.id === boxId);
 
   const onFinish = async (values: ItemFormValues) => {
     setSaving(true);
@@ -83,6 +92,7 @@ export function ItemFormModal({ open, item, batch, boxes, onClose, onSaved }: It
         quantity: Number(values.quantity ?? 1),
         chinaShippingCny: Number(values.chinaShippingCny ?? 0),
         weightKgPerUnit: Number(values.weightKgPerUnit ?? 0),
+        unitVolumeCbm: numberOrNull(values.unitVolumeCbm),
         chinaTrackingNo: values.chinaTrackingNo?.trim() || null,
         comment: values.comment?.trim() || null,
         boxId: values.boxId ?? null,
@@ -92,96 +102,132 @@ export function ItemFormModal({ open, item, batch, boxes, onClose, onSaved }: It
       } else {
         await itemApi.create(batch.id, payload);
       }
-      message.success('Позиция сохранена, себестоимость пересчитана');
+      message.success(t('items.form.saved'));
       onSaved();
       onClose();
     } catch (error) {
       applyFieldErrors(form, error);
-      message.error(errorMessage(error, 'Не удалось сохранить позицию'));
+      message.error(errorMessage(error, t('items.form.saveError')));
     } finally {
       setSaving(false);
     }
   };
 
+  const kg = t('units.kg');
+  const m3 = t('units.m3');
+  const qty = Number(quantity ?? 0);
+  const netVolume = Number(unitVolume ?? 0) * (qty > 0 ? qty : 0);
+
   return (
     <Modal
       open={open}
-      title={item ? `Товар «${item.name}»` : 'Новая товарная позиция'}
+      title={item ? t('items.form.titleEdit', { name: item.name }) : t('items.form.titleNew')}
       onCancel={onClose}
       onOk={() => form.submit()}
-      okText="Сохранить"
-      cancelText="Отмена"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       confirmLoading={saving}
       width={640}
     >
       <Form<ItemFormValues> form={form} layout="vertical" initialValues={DEFAULT_VALUES} onFinish={onFinish}>
-        <Form.Item name="name" label="Название товара" rules={[{ required: true, message: 'Укажите название' }]}>
-          <Input placeholder="Чехол на телефон, силикон" maxLength={200} />
+        <Form.Item
+          name="name"
+          label={t('items.form.name')}
+          rules={[{ required: true, message: t('validation.nameRequired') }]}
+        >
+          <Input placeholder={t('items.form.namePlaceholder')} maxLength={200} />
         </Form.Item>
 
-        <Form.Item name="sku" label="Артикул / ссылка на 1688 или Taobao">
-          <Input placeholder="1688: 6712345678" maxLength={120} />
+        <Form.Item name="sku" label={t('items.form.sku')}>
+          <Input placeholder={t('items.form.skuPlaceholder')} maxLength={120} />
         </Form.Item>
 
         <Form.Item
           name="unitPriceCny"
-          label="Цена за 1 шт., CNY (юани)"
-          rules={[{ required: true, message: 'Укажите цену' }]}
+          label={t('items.form.price')}
+          rules={[{ required: true, message: t('validation.priceRequired') }]}
         >
           <InputNumber style={{ width: '100%' }} min={0} step={0.1} precision={4} />
         </Form.Item>
 
         <Form.Item
           name="quantity"
-          label="Количество, шт"
-          rules={[{ required: true, message: 'Укажите количество' }]}
+          label={t('items.form.quantity', { unit: t('units.pieces') })}
+          rules={[{ required: true, message: t('validation.quantityRequired') }]}
         >
           <InputNumber style={{ width: '100%' }} min={1} precision={0} />
         </Form.Item>
 
         <Form.Item
           name="chinaShippingCny"
-          label="Доставка по Китаю, CNY (за всю позицию)"
-          tooltip="От продавца до склада байера. 0, если продавец везёт бесплатно"
-          rules={[{ required: true, message: 'Укажите стоимость доставки (0, если нет)'}]}
+          label={t('items.form.chinaShipping')}
+          tooltip={t('items.form.chinaShippingTooltip')}
+          rules={[{ required: true, message: t('validation.chinaShippingRequired') }]}
         >
           <InputNumber style={{ width: '100%' }} min={0} step={1} precision={4} />
         </Form.Item>
 
         <Form.Item
           name="weightKgPerUnit"
-          label="Вес 1 шт., кг (нетто)"
-          tooltip="По этому весу коробка карго «размазывается» по позициям"
-          rules={[{ required: true, message: 'Укажите вес одной штуки' }]}
+          label={t('items.form.weight', { unit: kg })}
+          tooltip={t('items.form.weightTooltip')}
+          rules={[{ required: true, message: t('validation.weightRequired') }]}
         >
           <InputNumber style={{ width: '100%' }} min={0} step={0.01} precision={6} />
         </Form.Item>
 
-        <Form.Item name="boxId" label="Коробка карго">
+        <Form.Item
+          name="unitVolumeCbm"
+          label={t('items.form.unitVolume', { unit: m3 })}
+          tooltip={t('items.form.unitVolumeTooltip')}
+        >
+          <InputNumber style={{ width: '100%' }} min={0} step={0.0001} precision={6} />
+        </Form.Item>
+
+        {netVolume > 0 ? (
+          <div className="hint-block" style={{ marginBottom: 12 }}>
+            {t('items.form.volumePreview', { value: volumeValue(netVolume, ''), unit: m3 })}
+          </div>
+        ) : null}
+
+        <Form.Item name="boxId" label={t('items.form.box')}>
           <Select
             allowClear
-            placeholder="Не упакован"
+            placeholder={t('items.form.boxPlaceholder')}
             options={boxes.map((box) => ({
               value: box.id,
-              label: `${box.boxNumber} · ${weightValue(box.grossWeightKg)} брутто`,
+              label: t('items.form.boxOption', {
+                number: box.boxNumber,
+                weight: weightValue(box.grossWeightKg, kg),
+                billing: t(billingLabelKey(box.billingType)),
+              }),
             }))}
           />
         </Form.Item>
 
-        <Form.Item name="chinaTrackingNo" label="Трек-номер доставки по Китаю">
-          <Input placeholder="YT7612..." maxLength={80} />
+        {selectedBox && selectedBox.volumeCbm && !netVolume ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={t('validation.volumeOrDimensions')}
+          />
+        ) : null}
+
+        <Form.Item name="chinaTrackingNo" label={t('items.form.tracking')}>
+          <Input placeholder={t('items.form.trackingPlaceholder')} maxLength={80} />
         </Form.Item>
 
-        <Form.Item name="comment" label="Комментарий">
+        <Form.Item name="comment" label={t('common.comment')}>
           <Input.TextArea rows={2} maxLength={500} />
         </Form.Item>
 
-        {preview ? (
+        {preview !== null ? (
           <Alert
             type="info"
             showIcon
-            message={`Оценка себестоимости 1 шт. без карго: ${moneyValue(preview, batch.localCurrency)}`}
-            description="Точное число посчитает сервер: он добавит долю карго-коробки по чистому весу."
+            message={t('items.form.previewTitle', { value: moneyValue(preview, batch.localCurrency) })}
+            description={t('items.form.previewText')}
           />
         ) : null}
       </Form>
@@ -203,4 +249,12 @@ function buildPreview(
   const commissionFactor = 1 + Number(batch.commissionPercent ?? 0) / 100;
   const perUnitCny = (Number(unitPrice) + Number(chinaShipping ?? 0) / qty) * commissionFactor;
   return perUnitCny * Number(batch.rateCnyToLocal);
+}
+
+function numberOrNull(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
 }

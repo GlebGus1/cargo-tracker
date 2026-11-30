@@ -23,12 +23,16 @@ export const batchApi = {
   },
 };
 
-/** Скачивание xlsx: ответ приходит бинарным, поэтому сохраняем Blob сами. */
-export async function downloadBatchExcel(batchId: number, fallbackName: string): Promise<void> {
-  const response = await api.get<Blob>(`/batches/${batchId}/export`, { responseType: 'blob' });
-  const disposition = String(response.headers['content-disposition'] ?? '');
-  const match = /filename="?([^";]+)"?/i.exec(disposition);
-  const fileName = match?.[1] ?? `${fallbackName}.xlsx`;
+/**
+ * Скачивание xlsx: ответ приходит бинарным, поэтому сохраняем Blob сами.
+ * `lang` — код языка интерфейса: бэкенд делает подписи колонок на том же языке.
+ */
+export async function downloadBatchExcel(batchId: number, fallbackName: string, lang: string): Promise<void> {
+  const response = await api.get<Blob>(`/batches/${batchId}/export`, {
+    responseType: 'blob',
+    params: { lang },
+  });
+  const fileName = parseFileName(response.headers['content-disposition']) ?? `${fallbackName}.xlsx`;
 
   const url = URL.createObjectURL(response.data);
   const link = document.createElement('a');
@@ -38,4 +42,22 @@ export async function downloadBatchExcel(batchId: number, fallbackName: string):
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+/**
+ * Имя файла из заголовка Content-Disposition: сначала пробуем filename*=UTF-8''...
+ * (там кириллица и иероглифы корректно закодированы), затем обычный filename=.
+ */
+function parseFileName(disposition: unknown): string | null {
+  const header = String(disposition ?? '');
+  const extended = /filename\*=(?:UTF-8|utf-8)''([^;]+)/i.exec(header);
+  if (extended?.[1]) {
+    try {
+      return decodeURIComponent(extended[1].trim().replace(/"/g, ''));
+    } catch {
+      /* некорректный percent-encoding — переходим к обычному filename */
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(header);
+  return plain?.[1]?.trim() ?? null;
 }

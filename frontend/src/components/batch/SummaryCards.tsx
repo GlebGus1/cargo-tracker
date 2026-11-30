@@ -1,7 +1,8 @@
 import { Card, Col, Row, Space, Statistic, Tag } from 'antd';
+import { useTranslation } from 'react-i18next';
 import type { BatchResponse } from '../../api/types';
-import { STATUS_COLOR, STATUS_LABEL } from '../../constants/batch';
-import { percentValue } from '../../utils/format';
+import { STATUS_COLOR, statusLabelKey } from '../../constants/batch';
+import { formatDateTime, percentValue } from '../../utils/format';
 
 interface SummaryCardsProps {
   batch: BatchResponse;
@@ -12,62 +13,69 @@ interface SummaryCardsProps {
  * Именно эти числа меняются при пересчёте CostCalculationService.
  */
 export function SummaryCards({ batch }: SummaryCardsProps) {
+  const { t } = useTranslation();
   const { summary } = batch;
   const currency = batch.localCurrency;
+  const kg = t('units.kg');
 
   return (
     <Row gutter={[16, 16]}>
       <Col xs={24} md={12} xl={6}>
-        <Card size="small" title="Курсы валют партии">
+        <Card size="small" title={t('batch.summary.ratesCard')}>
           <Space direction="vertical" size={4}>
-            <Statistic title="1 CNY → мест." value={batch.rateCnyToLocal} precision={4} />
-            <Statistic title="1 USD → мест." value={batch.rateUsdToLocal} precision={4} />
-            <Statistic title="Кросс 1 CNY → USD" value={batch.cnyToUsdRate} precision={4} />
+            <Statistic title={t('batch.summary.rateCny')} value={batch.rateCnyToLocal} precision={4} />
+            <Statistic title={t('batch.summary.rateUsd')} value={batch.rateUsdToLocal} precision={4} />
+            <Statistic title={t('batch.summary.cross')} value={batch.cnyToUsdRate} precision={4} />
             <span className="muted">
-              Комиссия байера: {percentValue(batch.commissionPercent)} · валюта: {currency}
+              {t('batch.summary.commissionLine', {
+                percent: percentValue(batch.commissionPercent),
+                currency,
+              })}
             </span>
           </Space>
         </Card>
       </Col>
 
       <Col xs={24} md={12} xl={6}>
-        <Card size="small" title="Из чего сложена себестоимость">
+        <Card size="small" title={t('batch.summary.structureCard')}>
           <Space direction="vertical" size={4}>
-            <Statistic title="Товар (CNY × курс)" value={summary.goodsCost} precision={2} suffix={currency} />
-            <Statistic title="Доставка по Китаю" value={summary.chinaShippingCost} precision={2} suffix={currency} />
-            <Statistic title="Комиссия байера" value={summary.buyerCommissionCost} precision={2} suffix={currency} />
-            <Statistic title="Карго-доставка" value={summary.cargoCost} precision={2} suffix={currency} />
+            <Statistic title={t('batch.summary.goods')} value={summary.goodsCost} precision={2} suffix={currency} />
+            <Statistic title={t('batch.summary.chinaShipping')} value={summary.chinaShippingCost} precision={2} suffix={currency} />
+            <Statistic title={t('batch.summary.commission')} value={summary.buyerCommissionCost} precision={2} suffix={currency} />
+            <Statistic title={t('batch.summary.cargo')} value={summary.cargoCost} precision={2} suffix={currency} />
           </Space>
         </Card>
       </Col>
 
       <Col xs={24} md={12} xl={6}>
-        <Card size="small" title="Полная себестоимость">
+        <Card size="small" title={t('batch.summary.totalCard')}>
           <Space direction="vertical" size={4}>
             <Statistic
-              title="Партия целиком"
+              title={t('batch.summary.totalBatch')}
               value={summary.totalCost}
               precision={2}
               suffix={currency}
               valueStyle={{ color: '#1677ff', fontWeight: 700 }}
             />
             <span className="muted">
-              Позиций: {summary.itemsCount} · коробок: {summary.boxesCount}
+              {t('batch.summary.countsLine', { items: summary.itemsCount, boxes: summary.boxesCount })}
             </span>
-            <Tag color={STATUS_COLOR[batch.status]}>{STATUS_LABEL[batch.status]}</Tag>
+            <Tag color={STATUS_COLOR[batch.status]}>{t(statusLabelKey(batch.status))}</Tag>
           </Space>
         </Card>
       </Col>
 
       <Col xs={24} md={12} xl={6}>
-        <Card size="small" title="Вес и тариф">
+        <Card size="small" title={t('batch.summary.volumeCard')}>
           <Space direction="vertical" size={4}>
-            <Statistic title="Чистый вес товаров" value={summary.netWeightKg} precision={3} suffix="кг" />
-            <Statistic title="Брутто по коробкам" value={summary.grossWeightKg} precision={3} suffix="кг" />
+            <Statistic title={t('batch.summary.netWeight')} value={summary.netWeightKg} precision={3} suffix={kg} />
+            <Statistic title={t('batch.summary.grossWeight')} value={summary.grossWeightKg} precision={3} suffix={kg} />
+            <Statistic title={t('batch.summary.netVolume')} value={summary.netVolumeCbm} precision={4} suffix={t('units.m3')} />
+            <Statistic title={t('batch.summary.boxVolume')} value={summary.boxVolumeCbm} precision={4} suffix={t('units.m3')} />
             <span className="muted">
-              Карго делится между позициями пропорционально чистому весу.
+              {t('batch.summary.formulaHint')}
               <br />
-              Обновлено: {new Date(batch.updatedAt).toLocaleString('ru-RU')}
+              {t('batch.summary.updatedAt', { date: formatDateTime(batch.updatedAt) })}
             </span>
           </Space>
         </Card>
