@@ -1,0 +1,9 @@
+target/
+uploads/
+*.log
+.git/
+.gitignore
+.idea/
+*.iml
+Dockerfile
+.dockerignore

@@ -7,6 +7,32 @@ export const BASE_URL: string = import.meta.env.VITE_API_URL ?? '/api';
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
+/**
+ * Машинные коды ошибок, которые приходят с бэкенда в поле `code`.
+ * Ветвимся по ним, а не по тексту: сообщения переводятся на три языка и могут
+ * измениться, а код — контракт между backend и frontend.
+ */
+export const ERROR_CODE = {
+  /** Не хватает тарифа PRO: лимит партий на FREE или попытка выгрузить Excel. */
+  proRequired: 'PRO_REQUIRED',
+  /** Учётку заблокировал администратор. */
+  accountBlocked: 'ACCOUNT_BLOCKED',
+} as const;
+
+/** Машинный код ошибки из тела ответа (или undefined, если его нет). */
+export function errorCode(error: unknown): string | undefined {
+  if (error instanceof AxiosError) {
+    const body = error.response?.data as ApiErrorResponse | undefined;
+    return body?.code ?? undefined;
+  }
+  return undefined;
+}
+
+/** Тот ли это отказ по тарифу (фронт показывает модалку «запроси PRO»). */
+export function isProRequiredError(error: unknown): boolean {
+  return errorCode(error) === ERROR_CODE.proRequired;
+}
+
 /** Экземпляр, через который ходят ВСЕ запросы к API. */
 export const api = axios.create({
   baseURL: BASE_URL,
@@ -42,10 +68,10 @@ function refreshSession(): Promise<AuthResponse> {
   return refreshPromise;
 }
 
-function forceLogout(): void {
+function forceLogout(reason = 'expired'): void {
   tokenStore.clear();
   if (!window.location.pathname.startsWith('/login')) {
-    window.location.assign('/login?reason=expired');
+    window.location.assign(`/login?reason=${reason}`);
   }
 }
 
@@ -57,6 +83,13 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const isAuthCall = config?.url?.includes('/auth/');
 
+    // Пользователя разблокировали/заблокировали прямо во время работы: гасим сессию,
+    // чтобы он не продолжал ходить по приложению с ещё живым access-токеном.
+    if (errorCode(error) === ERROR_CODE.accountBlocked && !isAuthCall) {
+      forceLogout('blocked');
+      return Promise.reject(error);
+    }
+
     if (status !== 401 || !config || config._retried || isAuthCall || !tokenStore.refreshToken()) {
       return Promise.reject(error);
     }
@@ -65,8 +98,9 @@ api.interceptors.response.use(
     try {
       await refreshSession();
       return api.request(config as AxiosRequestConfig);
-    } catch {
-      forceLogout();
+    } catch (refreshError) {
+      // Если отказ пришёлся на blocked-учётку, в объяснении пишем про блокировку.
+      forceLogout(errorCode(refreshError) === ERROR_CODE.accountBlocked ? 'blocked' : 'expired');
       return Promise.reject(error);
     }
   },

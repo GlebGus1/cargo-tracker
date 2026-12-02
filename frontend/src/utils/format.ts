@@ -81,6 +81,19 @@ export function formatDate(value: string | null | undefined): string {
 }
 
 /**
+ * Числом день.месяц.год — для бейджа тарифа («PRO (до 15.11.2025)»):
+ * коротко и привычно, при этом не зависит от локали браузера.
+ */
+export function formatPlainDate(value: string | null | undefined): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${day}.${month}.${date.getFullYear()}`;
+}
+
+/**
  * Короткий формат даты и времени — используется в списках («создана 12 окт. 2025, 14:03»).
  */
 export function dateTime(value: string | number | null | undefined): string {

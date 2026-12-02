@@ -1,14 +1,18 @@
 package com.cargotracker.entity;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -20,10 +24,17 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Товар (позиция) внутри партии закупки.
  * Поля costPerUnitLocal / totalCostLocal — результат работы CostCalculationService.
+ *
+ * Фотофиксация (фото товара, фото накладной, фото на весах) хранится списком
+ * относительных URL вида /api/files/batches/12/8-3f14c.jpg: сами файлы лежат
+ * на диске в ./uploads/batches/12/, а в таблице — только путь.
+ * Отдельная таблица batch_item_photos создаётся Hibernate автоматически.
  */
 @Entity
 @Table(name = "batch_items", indexes = {
@@ -122,6 +133,29 @@ public class BatchItem {
     @Column(name = "total_cost_local", nullable = false, precision = 18, scale = 2)
     @Builder.Default
     private BigDecimal totalCostLocal = BigDecimal.ZERO;
+
+    /** Сколько мест (коробов/посылок) ожидается по этой накладной. */
+    @Column(name = "packages_expected", nullable = false)
+    @Builder.Default
+    private Integer packagesExpected = 1;
+
+    /** Сколько мест реально принято на складе. Если меньше ожидаемого — фронт подсвечивает строку. */
+    @Column(name = "packages_received", nullable = false)
+    @Builder.Default
+    private Integer packagesReceived = 1;
+
+    /**
+     * Относительные URL фотографий позиции. Порядок фиксируется колонкой photo_index,
+     * чтобы первая фотография стабильно попадала в Excel-отчёт.
+     * Коллекция ленивая: доступ только внутри транзакционных сервисов.
+     */
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "batch_item_photos",
+            joinColumns = @JoinColumn(name = "item_id", foreignKey = @ForeignKey(name = "fk_item_photos_item")))
+    @OrderColumn(name = "photo_index")
+    @Column(name = "url", nullable = false, length = 300)
+    @Builder.Default
+    private List<String> photoUrls = new ArrayList<>();
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

@@ -1,12 +1,32 @@
 {
   "app": {
     "title": "Cargo Tracker",
-    "menu": { "batches": "采购批次" },
+    "menu": {
+      "batches": "采购批次",
+      "analytics": "数据分析",
+      "admin": "管理后台"
+    },
     "footer": "1688 / 淘宝采购登记 + 货运成本核算 · MVP",
     "logout": "退出",
     "notFound": "页面未找到",
     "checkingSession": "正在校验会话...",
-    "language": "界面语言"
+    "language": "界面语言",
+    "plan": {
+      "free": "免费版",
+      "proTrial": "PRO 试用",
+      "pro": "PRO",
+      "trialLeft": "剩余 {{days}} 天",
+      "trialExpired": "试用期已结束",
+      "trialUntil": "PRO 试用有效期至 {{date}}",
+      "hint": "账户套餐",
+      "freeHint": "点击查看如何开通 PRO",
+      "proUntil": "PRO（有效期至 {{date}}）",
+      "proDaysHint": "PRO 可用，剩余 {{days}} 天",
+      "proPermanentHint": "PRO 长期有效",
+      "adminBadge": "ADMIN · PRO",
+      "adminHint": "管理员账号：功能不限，期限不限",
+      "expired": "订阅已于 {{date}} 到期"
+    }
   },
   "common": {
     "save": "保存",
@@ -21,7 +41,9 @@
     "optional": "（可选）",
     "serverUnavailable": "服务器不可用：:8080 上的后端未启动",
     "serverTimeout": "服务器无响应：请确认 :8080 上的后端已启动",
-    "requestError": "请求失败"
+    "requestError": "请求失败",
+    "close": "关闭",
+    "confirm": "确认"
   },
   "units": {
     "kg": "公斤",
@@ -67,8 +89,10 @@
       "submit": "登录",
       "noAccount": "还没有账号？",
       "registerLink": "注册",
-      "hint": "演示管理员账号在 application.properties 中配置（app.admin.username / app.admin.password）。",
-      "errorFallback": "登录失败"
+      "hint": "可用用户名或邮箱登录。只有邮箱与 app.admin.email 一致的账号才会获得 ADMIN 角色。",
+      "errorFallback": "登录失败",
+      "blockedTitle": "账号已被封禁",
+      "blockedText": "该账号已被管理员封禁，登录与令牌刷新均被拒绝。请联系管理员解封。"
     },
     "register": {
       "title": "注册新用户",
@@ -79,7 +103,7 @@
       "submit": "创建账号",
       "haveAccount": "已有账号？",
       "loginLink": "登录",
-      "hint": "新注册用户获得 USER 角色，只能看到自己的批次。",
+      "hint": "新账号获得 USER 角色与 FREE 套餐：最多两个批次，不能导出 Excel。PRO 只能由管理员发放。",
       "errorFallback": "注册失败"
     }
   },
@@ -99,15 +123,15 @@
       "volume": "体积，{{unit}}",
       "cargo": "货运分摊",
       "cost": "总成本",
-      "actions": "操作"
+      "actions": "操作",
+      "client": "客户"
     },
     "created": "创建于 {{date}}",
     "stats": {
       "inWork": "进行中的批次",
       "items": "商品条目数",
       "cargo": "货运分摊（全部批次）",
-      "cost": "总成本（全部批次）",
-      "localSuffix": "当地货币"
+      "cost": "总成本（全部批次）"
     },
     "messages": {
       "loadedError": "批次加载失败",
@@ -119,7 +143,9 @@
     },
     "tooltip": {
       "cargoBreakdown": "货款 {{goods}} + 国内运费 {{shipping}} + 佣金 {{commission}}"
-    }
+    },
+    "freeHint": "FREE 套餐：进行中的批次 {{used}}/{{limit}}",
+    "freeHintAction": "如何开通 PRO？"
   },
   "batch": {
     "status": {
@@ -143,7 +169,13 @@
       "rateUsdTooltip": "国际货运运价以美元计价，按此汇率折算",
       "commission": "代购佣金，%",
       "commissionTooltip": "按货款 + 国内运费计提",
-      "commentPlaceholder": "用卖家卡支付，10 月 15 日发货..."
+      "commentPlaceholder": "用卖家卡支付，10 月 15 日发货...",
+      "clientCode": "客户编码",
+      "clientCodeTooltip": "客户简短编码（例如 ABC-01），会写入导出文件。",
+      "prepayment": "预付款，{{currency}}",
+      "prepaymentTooltip": "客户已支付金额。尾款自动计算：成本 − 预付款。",
+      "clientCodePlaceholder": "ABC-01",
+      "balanceHint": "待付款 = 批次成本 − 预付款：显示在卡片和导出文件中。"
     },
     "detail": {
       "badId": "批次编号无效",
@@ -154,7 +186,13 @@
       "readOnlyText": "成本已锁定。如需修改，请把状态改为「草稿」或「运输中」。",
       "tabItems": "商品（{{total}}）",
       "tabBoxes": "货运箱子（{{total}}）",
-      "loadedError": "批次加载失败"
+      "loadedError": "批次加载失败",
+      "clientCode": "客户：{{code}}",
+      "copyLink": "客户链接",
+      "linkCopied": "跟踪链接已复制",
+      "linkUnavailable": "链接尚未生成 — 请刷新页面",
+      "trackLinkHint": "公开订单页面：无需登录，不含采购价格和汇率。",
+      "linkCopyFailed": "链接复制失败 — 请手动复制"
     },
     "summary": {
       "ratesCard": "批次汇率",
@@ -176,7 +214,12 @@
       "netVolume": "商品体积",
       "boxVolume": "箱子体积合计",
       "formulaHint": "货运费用按商品净重（按重量计费）或按净体积（按体积计费）分摊。",
-      "updatedAt": "更新时间：{{date}}"
+      "updatedAt": "更新时间：{{date}}",
+      "paymentsCard": "客户结算",
+      "prepayment": "预付款",
+      "balanceDue": "待付款",
+      "fullyPaid": "已付清",
+      "packagesLine": "件数：{{received}} / {{expected}}"
     }
   },
   "items": {
@@ -197,9 +240,11 @@
       "tracking": "国内快递单号",
       "cargoPerUnit": "货运 / 件",
       "costPerUnit": "单件成本",
-      "total": "条目合计"
+      "total": "条目合计",
+      "photos": "照片",
+      "packages": "件数"
     },
-    "summary": "合计：重量 {{weight}}，体积 {{volume}}，货运分摊 {{cargo}}",
+    "summary": "合计：件数 {{packages}}，重量 {{weight}}，体积 {{volume}}，货运分摊 {{cargo}}",
     "form": {
       "titleEdit": "商品「{{name}}」",
       "titleNew": "新增商品条目",
@@ -226,7 +271,28 @@
       "saved": "条目已保存，成本已重新计算",
       "saveError": "保存条目失败",
       "deleted": "条目已删除，批次已重新计算",
-      "deleteError": "删除条目失败"
+      "deleteError": "删除条目失败",
+      "packagesExpected": "预期件数",
+      "packagesReceived": "已收件数",
+      "packagesTooltip": "仓库清点的外包装数量（箱、托盘）：\"2/5\" 会显示在表格和导出文件中。"
+    },
+    "photos": {
+      "none": "暂无照片",
+      "upload": "上传",
+      "hint": "JPG 或 PNG，每项最多 {{max}} 张 — 宽度自动压缩到 {{width}} 像素。",
+      "maxReached": "该项照片已达上限 {{max}} 张",
+      "uploaded": "照片已上传（{{count}}）",
+      "uploadError": "照片上传失败",
+      "deleted": "照片已删除",
+      "deleteError": "照片删除失败",
+      "deleteOne": "删除照片",
+      "deleteAll": "删除全部照片",
+      "tooLarge": "文件 {{size}} MB — 请压缩照片后再上传"
+    },
+    "packages": {
+      "missing": "还缺 {{count}} 件",
+      "complete": "所有件数已到齐",
+      "extra": "多出 {{count}} 件"
     }
   },
   "boxes": {
@@ -302,5 +368,144 @@
     "zh": "中文",
     "ru": "Русский",
     "en": "English"
+  },
+  "analytics": {
+    "title": "数据分析",
+    "subtitle": "当前用户全部批次的汇总",
+    "loadedError": "数据分析加载失败",
+    "overviewCard": "概览",
+    "batches": "批次数",
+    "items": "商品项",
+    "boxes": "箱子",
+    "packagesReceived": "已收件数",
+    "packagesExpected": "预期件数",
+    "costsCard": "成本",
+    "totalCost": "所有批次总成本",
+    "goods": "货值",
+    "chinaShipping": "中国境内运费",
+    "commission": "佣金",
+    "cargo": "运费",
+    "paymentsCard": "收款",
+    "prepayment": "预付款",
+    "balanceDue": "待付款",
+    "overpaid": "多付款",
+    "weightsCard": "重量与体积",
+    "netWeight": "净重",
+    "grossWeight": "毛重",
+    "netVolume": "货物体积",
+    "boxVolume": "箱子体积",
+    "statusesCard": "批次状态分布",
+    "ratesCard": "平均费率",
+    "rateTotalPerKgLocal": "成本，当地货币/公斤",
+    "rateCargoPerKgUsd": "运费，美元/公斤",
+    "rateCargoPerKgLocal": "运费，当地货币/公斤",
+    "rateCargoPerCbmLocal": "运费，当地货币/立方米",
+    "rateHint": "平均值 = 合计金额 / 合计重量（体积）。只统计重量大于零的批次。",
+    "currencyWarning": "批次使用了不同的当地货币（{{currencies}}）— 金额仅按数字相加，只有同一种货币才可比较。",
+    "cargoUsd": "美元运费"
+  },
+  "track": {
+    "title": "订单跟踪",
+    "badge": "公开订单页面",
+    "loadedError": "订单数据加载失败",
+    "notFound": "未找到订单",
+    "notFoundText": "请检查链接：链接由管理员提供，批次存在期间有效。",
+    "itemsCard": "商品（{{total}}）",
+    "emptyItems": "此订单暂无商品",
+    "boxesCard": "箱子（{{total}}）",
+    "emptyBoxes": "尚未创建箱子",
+    "paymentCard": "付款",
+    "totalCost": "订单总额",
+    "prepayment": "预付款",
+    "balanceDue": "待付款",
+    "fullyPaid": "已付清",
+    "statusLabel": "状态",
+    "createdLabel": "创建时间",
+    "packagesLabel": "件数",
+    "weightLabel": "净重",
+    "grossWeightLabel": "毛重",
+    "netVolumeLabel": "货物体积",
+    "boxVolumeLabel": "箱子体积",
+    "photosLabel": "照片",
+    "noPhotos": "暂无照片",
+    "clientLabel": "订单",
+    "securityNote": "此页面不含采购价格、汇率和佣金 — 仅显示货物与付款信息。"
+  },
+  "plan": {
+    "modal": {
+      "title": "PRO 套餐包含什么",
+      "lead": "套餐决定可以维护多少个批次，以及能否把批次导出为 Excel。",
+      "freeTitle": "FREE",
+      "freeLimit": "同时最多 {{limit}} 个采购批次",
+      "freeLimitGeneric": "采购批次数量有限",
+      "freeNoExport": "不能导出批次 Excel",
+      "proTitle": "PRO",
+      "proUnlimited": "采购批次数量不限",
+      "proExport": "导出批次 Excel（含全部商品、箱子与费用）",
+      "proPhoto": "商品照片与跟踪页面不限量",
+      "grantedByAdmin": "PRO 只能由管理员开通，不会自动启用",
+      "contact": "管理员邮箱：{{email}}",
+      "contactUnknown": "请联系管理员开通 PRO。"
+    }
+  },
+  "admin": {
+    "title": "管理后台",
+    "subtitle": "用户套餐、访问权限与封禁",
+    "created": "创建于 {{date}}",
+    "empty": "暂无用户",
+    "refresh": {
+      "hint": "批次数量与用户列表一起从后端读取",
+      "counter": "用户数：{{count}}"
+    },
+    "notice": {
+      "title": "权限如何生效",
+      "adminFromEmail": "只有与 app.admin.email 匹配的邮箱才会获得 ADMIN 角色，登录时会重新计算",
+      "freeLimit": "FREE 最多维护 {{limit}} 个批次，第三个需要 PRO",
+      "freeLimitGeneric": "FREE 套餐有批次数量限制",
+      "proByAdmin": "PRO 与 PRO_TRIAL 由管理员发放：「+30」「+90 天」按剩余期限续期，「7 天（测试）」从今天起算"
+    },
+    "columns": {
+      "user": "用户",
+      "role": "角色",
+      "plan": "套餐",
+      "batches": "批次",
+      "state": "访问状态",
+      "actions": "操作"
+    },
+    "state": {
+      "active": "正常",
+      "blocked": "已封禁"
+    },
+    "cell": {
+      "planForever": "长期有效",
+      "until": "有效期至 {{date}}",
+      "noSubscription": "未发放订阅",
+      "atFreeLimit": "已达 FREE 上限"
+    },
+    "actions": {
+      "plusDays": "+{{days}} 天 PRO",
+      "testDays": "发放 {{days}} 天 PRO（测试）",
+      "resetFree": "重置为 FREE",
+      "block": "封禁",
+      "unblock": "解封",
+      "adminProtected": "不能修改管理员的套餐与封禁状态：ADMIN 角色来自与 app.admin.email 的邮箱匹配"
+    },
+    "confirm": {
+      "resetFree": "移除 {{name}} 的套餐与有效期？"
+    },
+    "messages": {
+      "loadError": "加载用户列表失败",
+      "planUpdated": "套餐已更新",
+      "trialGranted": "已发放试用 PRO",
+      "planReset": "套餐已重置为 FREE",
+      "blocked": "账号已封禁",
+      "unblocked": "账号已解封",
+      "error": "操作失败"
+    },
+    "denied": {
+      "title": "该区域仅管理员可用",
+      "text": "请使用管理员账号登录 — 这些接口在后端已被保护。",
+      "back": "返回批次列表"
+    }
   }
 }

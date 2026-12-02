@@ -20,8 +20,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { batchApi } from '../api/batch.api';
 import { errorMessage } from '../api/client';
 import type { BatchResponse, BatchStatus } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
 import { BatchFormModal } from '../components/batch/BatchFormModal';
 import { ExportButton } from '../components/batch/ExportButton';
+import { usePlanGate } from '../components/plan/PlanGateProvider';
+import { usePlanInfo } from '../components/plan/usePlanInfo';
 import { READ_ONLY_STATUSES, STATUS_COLOR, statusLabelKey } from '../constants/batch';
 import { dateTime, moneyValue, percentValue, rateValue, volumeValue, weightValue } from '../utils/format';
 
@@ -29,6 +32,10 @@ export default function BatchesPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const { openProModal } = usePlanGate();
+  const freePlan = Boolean(user && user.role !== 'ADMIN' && !user.proActive);
+  const { info } = usePlanInfo(freePlan);
   const [batches, setBatches] = useState<BatchResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -61,6 +68,13 @@ export default function BatchesPage() {
     [batches],
   );
 
+  /**
+   * Валюта локальных сумм в сводке. Партии одного аккаунта ведут в одной местной
+   * валюте, поэтому берём валюту первой партии; «мест.» подписью быть не могло —
+   * это деньги, а не количество мест.
+   */
+  const localCurrency = batches[0]?.localCurrency ?? '';
+
   const onRemove = async (batchId: number) => {
     try {
       await batchApi.remove(batchId);
@@ -90,13 +104,30 @@ export default function BatchesPage() {
     {
       title: t('batches.columns.status'),
       dataIndex: 'status',
-      width: 140,
+      width: 110,
       render: (status: BatchStatus) => <Tag color={STATUS_COLOR[status]}>{t(statusLabelKey(status))}</Tag>,
+    },
+    {
+      title: t('batches.columns.client'),
+      dataIndex: 'clientCode',
+      width: 110,
+      render: (_: unknown, row: BatchResponse) => (
+        <Space direction="vertical" size={0}>
+          <span className="nowrap">{row.clientCode || t('common.dash')}</span>
+          {row.balanceDue > 0 ? (
+            <span className="nowrap total-cell" style={{ color: '#cf1322' }}>
+              {moneyValue(row.balanceDue, row.localCurrency)}
+            </span>
+          ) : (
+            <span className="muted nowrap">{t('batch.summary.fullyPaid')}</span>
+          )}
+        </Space>
+      ),
     },
     {
       title: t('batches.columns.rates'),
       dataIndex: 'rateCnyToLocal',
-      width: 170,
+      width: 120,
       render: (_, row) => (
         <Space direction="vertical" size={0}>
           <span className="nowrap">CNY {rateValue(row.rateCnyToLocal)}</span>
@@ -107,17 +138,17 @@ export default function BatchesPage() {
     {
       title: t('batches.columns.commission'),
       dataIndex: 'commissionPercent',
-      width: 110,
+      width: 70,
       render: (value: number) => percentValue(value),
     },
     {
       title: t('batches.columns.counts'),
-      width: 110,
+      width: 70,
       render: (_, row) => `${row.itemsCount} / ${row.boxesCount}`,
     },
     {
       title: t('batches.columns.weight'),
-      width: 170,
+      width: 120,
       render: (_, row) => (
         <span className="nowrap">
           {weightValue(row.summary.netWeightKg, t('units.kg'))} / {weightValue(row.summary.grossWeightKg, t('units.kg'))}
@@ -126,7 +157,7 @@ export default function BatchesPage() {
     },
     {
       title: t('batches.columns.volume', { unit: t('units.m3') }),
-      width: 140,
+      width: 130,
       render: (_, row) => (
         <Space direction="vertical" size={0}>
           <span className="volume-cell nowrap">{volumeValue(row.summary.netVolumeCbm, t('units.m3'))}</span>
@@ -138,7 +169,7 @@ export default function BatchesPage() {
     },
     {
       title: t('batches.columns.cargo'),
-      width: 140,
+      width: 110,
       render: (_, row) => (
         <Tooltip
           title={t('batches.tooltip.cargoBreakdown', {
@@ -153,19 +184,19 @@ export default function BatchesPage() {
     },
     {
       title: t('batches.columns.cost'),
-      width: 160,
+      width: 110,
       render: (_, row) => (
         <span className="total-cell nowrap">{moneyValue(row.summary.totalCost, row.localCurrency)}</span>
       ),
     },
     {
       title: t('batches.columns.actions'),
-      width: 220,
+      width: 170,
       render: (_, row) => {
         const readOnly = READ_ONLY_STATUSES.includes(row.status);
         return (
-          <Space>
-            <Button size="small" onClick={() => navigate(`/batches/${row.id}`)}>
+          <Space size={4}>
+            <Button size="small" type="link" onClick={() => navigate(`/batches/${row.id}`)}>
               {t('common.open')}
             </Button>
             <Button
@@ -177,7 +208,10 @@ export default function BatchesPage() {
                 setModalOpen(true);
               }}
             />
-            <ExportButton batchId={row.id} />
+            {/* Кнопка без подписи: колонка действий и так узкая, а подпись даёт tooltip. */}
+            <Tooltip title={t('export.button')}>
+              <ExportButton batchId={row.id} withText={false} />
+            </Tooltip>
             <Popconfirm
               title={t('batches.confirmDelete')}
               okText={t('common.delete')}
@@ -201,6 +235,17 @@ export default function BatchesPage() {
             {t('batches.title')}
           </Typography.Title>
           <span className="muted">{t('batches.subtitle')}</span>
+          {/* Подсказка про лимит FREE: пользователь узнаёт о границе до ошибки 403. */}
+          {freePlan && info ? (
+            <div className="hint-block">
+              <span>
+                {t('batches.freeHint', { used: batches.length, limit: info.freeBatchLimit })}
+              </span>
+              <Button type="link" size="small" style={{ paddingInline: 0 }} onClick={openProModal}>
+                {t('batches.freeHintAction')}
+              </Button>
+            </div>
+          ) : null}
         </Col>
         <Col>
           <Space>
@@ -236,9 +281,7 @@ export default function BatchesPage() {
           <Card size="small">
             <Statistic
               title={t('batches.stats.cargo')}
-              value={totals.cargo}
-              precision={2}
-              suffix={t('batches.stats.localSuffix')}
+              value={moneyValue(totals.cargo, localCurrency)}
             />
           </Card>
         </Col>
@@ -246,9 +289,7 @@ export default function BatchesPage() {
           <Card size="small">
             <Statistic
               title={t('batches.stats.cost')}
-              value={totals.cost}
-              precision={2}
-              suffix={t('batches.stats.localSuffix')}
+              value={moneyValue(totals.cost, localCurrency)}
             />
           </Card>
         </Col>
@@ -260,7 +301,10 @@ export default function BatchesPage() {
           columns={columns}
           dataSource={batches}
           loading={loading}
-          scroll={{ x: 1400 }}
+          size="small"
+          /* Ширина подобрана под реальное содержимое: на типовом экране 1440px
+             таблица умещается целиком, горизонтальная прокрутка не нужна. */
+          scroll={{ x: 1240 }}
           pagination={{ pageSize: 10, showSizeChanger: false }}
           locale={{ emptyText: t('batches.empty') }}
         />
@@ -271,6 +315,7 @@ export default function BatchesPage() {
         batch={editing}
         onClose={() => setModalOpen(false)}
         onSaved={() => void load()}
+        onPlanRequired={openProModal}
       />
     </Space>
   );

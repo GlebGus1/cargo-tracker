@@ -10,6 +10,7 @@ import com.cargotracker.exception.NotFoundException;
 import com.cargotracker.repository.BatchItemRepository;
 import com.cargotracker.repository.CargoBoxRepository;
 import com.cargotracker.service.support.BatchAccessGuard;
+import com.cargotracker.service.storage.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +29,7 @@ public class BatchItemService {
     private final CargoBoxRepository cargoBoxRepository;
     private final BatchAccessGuard accessGuard;
     private final CostCalculationService costCalculationService;
+    private final FileStorageService fileStorageService;
 
     @Transactional
     public List<BatchItemResponse> list(Long userId, Long batchId) {
@@ -67,6 +69,8 @@ public class BatchItemService {
     public void delete(Long userId, Long itemId) {
         BatchItem item = requireItem(itemId, userId);
         Long batchId = item.getBatch().getId();
+        // Сначала стираем файлы на диске: список URL живёт только в этой транзакции.
+        fileStorageService.deleteAll(item.getPhotoUrls() == null ? List.of() : item.getPhotoUrls());
         batchItemRepository.delete(item);
         costCalculationService.recalculateBatch(batchId);
     }
@@ -101,5 +105,8 @@ public class BatchItemService {
                 : request.unitVolumeCbm().setScale(6, java.math.RoundingMode.HALF_UP));
         item.setChinaTrackingNo(request.chinaTrackingNo());
         item.setComment(request.comment());
+        // Учёт мест по накладной: «ожидалось / принято» (фронт показывает 2/5 и подсвечивает нехватку).
+        item.setPackagesExpected(request.expectedOrDefault());
+        item.setPackagesReceived(request.receivedOrDefault());
     }
 }

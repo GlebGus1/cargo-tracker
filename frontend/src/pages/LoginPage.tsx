@@ -19,7 +19,11 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   const from = (location.state as { from?: string } | null)?.from ?? '/';
-  const sessionExpired = new URLSearchParams(location.search).get('reason') === 'expired';
+  const reason = new URLSearchParams(location.search).get('reason');
+  const sessionExpired = reason === 'expired';
+  // Нас выгнали на /login с кодом ACCOUNT_BLOCKED: сессию сняли не из-за срока
+  // токена, а потому что учётку заблокировал администратор — так и говорим.
+  const blockedAccount = reason === 'blocked';
 
   const onSubmit = async (values: LoginFormValues) => {
     setLoading(true);
@@ -43,6 +47,10 @@ export default function LoginPage() {
         {sessionExpired && (
           <Alert type="warning" showIcon style={{ marginBottom: 16 }}
             message={t('auth.login.expiredTitle')} description={t('auth.login.expiredText')} />
+        )}
+        {blockedAccount && (
+          <Alert type="error" showIcon style={{ marginBottom: 16 }}
+            message={t('auth.login.blockedTitle')} description={t('auth.login.blockedText')} />
         )}
         {error && (
           <Alert type="error" showIcon style={{ marginBottom: 16 }} message={error} />

@@ -36,6 +36,10 @@ public final class ExcelLabels {
             {"summary.grossWeight", "Вес брутто (коробки), кг"},
             {"summary.netVolume", "Объём товаров, м³"},
             {"summary.boxVolume", "Объём коробок, м³"},
+            {"summary.clientCode", "Код клиента"},
+            {"summary.prepayment", "Предоплата, мест."},
+            {"summary.balanceDue", "Остаток к оплате, мест."},
+            {"summary.packages", "Места (принято / ожидается)"},
             {"row.total", "Итого"},
             {"status.DRAFT", "Черновик"},
             {"status.PURCHASING", "Выкуп товара"},
@@ -69,6 +73,10 @@ public final class ExcelLabels {
             {"summary.grossWeight", "Gross weight (boxes), kg"},
             {"summary.netVolume", "Goods volume, m³"},
             {"summary.boxVolume", "Boxes volume, m³"},
+            {"summary.clientCode", "Client code"},
+            {"summary.prepayment", "Prepayment, local"},
+            {"summary.balanceDue", "Balance due, local"},
+            {"summary.packages", "Packages (received / expected)"},
             {"row.total", "Total"},
             {"status.DRAFT", "Draft"},
             {"status.PURCHASING", "Purchasing"},
@@ -102,6 +110,10 @@ public final class ExcelLabels {
             {"summary.grossWeight", "毛重 (货箱), 公斤"},
             {"summary.netVolume", "商品体积, 立方米"},
             {"summary.boxVolume", "货箱体积, 立方米"},
+            {"summary.clientCode", "客户编号"},
+            {"summary.prepayment", "预付款, 本地"},
+            {"summary.balanceDue", "待付款, 本地"},
+            {"summary.packages", "件数 (已收 / 预计)"},
             {"row.total", "合计"},
             {"status.DRAFT", "草稿"},
             {"status.PURCHASING", "采购中"},
@@ -114,20 +126,23 @@ public final class ExcelLabels {
             {"no.box", "未装箱"},
     });
 
-    /** Заголовки листов товаров: 17 колонок (добавлены объём 1 шт. и объём позиции). */
+    /** Заголовки листов товаров: 19 колонок (фото, учёт мест, объём 1 шт. и объём позиции). */
     private static final Map<String, String[]> ITEM_HEADERS = Map.of(
             RU, new String[]{
-                    "Товар", "Артикул", "Коробка", "Кол-во", "Цена, CNY", "Сумма, CNY",
+                    "Фото / 照片", "Товар", "Артикул", "Коробка", "Места (принято/ожид.)", "Кол-во",
+                    "Цена, CNY", "Сумма, CNY",
                     "Доставка КНР, CNY", "Вес 1 шт, кг", "Объём 1 шт, м³", "Объём позиции, м³",
                     "Трек КНР", "Товар, мест.", "Доставка КНР, мест.", "Комиссия, мест.",
                     "Карго, мест.", "Себестоимость 1 шт, мест.", "Итого позиции, мест."},
             EN, new String[]{
-                    "Product", "SKU", "Box", "Qty", "Unit price, CNY", "Amount, CNY",
+                    "Photo", "Product", "SKU", "Box", "Packages (recv/exp)", "Qty",
+                    "Unit price, CNY", "Amount, CNY",
                     "CN shipping, CNY", "Unit weight, kg", "Unit volume, m³", "Item volume, m³",
                     "CN tracking", "Goods, local", "CN shipping, local", "Commission, local",
                     "Cargo, local", "Unit cost, local", "Item total, local"},
             ZH, new String[]{
-                    "商品", "货号", "箱号", "数量", "单价, 人民币", "总价, 人民币",
+                    "照片", "商品", "货号", "箱号", "件数 (已收/预计)", "数量",
+                    "单价, 人民币", "总价, 人民币",
                     "中国运费, 人民币", "单件重量, 公斤", "单件体积, 立方米", "该商品体积, 立方米",
                     "中国物流单号", "商品成本, 本地", "中国运费, 本地", "采购佣金, 本地",
                     "货运成本, 本地", "单件成本, 本地", "商品总成本, 本地"});

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 import i18n from '../i18n';
 import { authApi } from '../api/auth.api';
-import { errorMessage } from '../api/client';
+import { errorCode, errorMessage, ERROR_CODE } from '../api/client';
 import { tokenStore } from '../api/tokenStore';
 import type { AuthResponse, UserDto } from '../api/types';
 
@@ -47,6 +47,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         applySession(await authApi.login({ usernameOrEmail, password }));
       } catch (error) {
+        if (errorCode(error) === ERROR_CODE.accountBlocked) {
+          // Сообщение бэкенда переведено только на русский, а объяснять исход
+          // (заблокировал администратор) надо понятно и на языке интерфейса.
+          throw new Error(i18n.t('auth.login.blockedText'));
+        }
         throw new Error(errorMessage(error, i18n.t('auth.login.errorFallback')));
       }
     },

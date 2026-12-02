@@ -6,13 +6,15 @@ import { formatDateTime, percentValue } from '../../utils/format';
 
 interface SummaryCardsProps {
   batch: BatchResponse;
+  /** Сумма мест по всем позициям партии (принято / ожидается). */
+  packages?: { received: number; expected: number };
 }
 
 /**
  * Карточки курса валют и итоговой себестоимости.
  * Именно эти числа меняются при пересчёте CostCalculationService.
  */
-export function SummaryCards({ batch }: SummaryCardsProps) {
+export function SummaryCards({ batch, packages }: SummaryCardsProps) {
   const { t } = useTranslation();
   const { summary } = batch;
   const currency = batch.localCurrency;
@@ -60,6 +62,14 @@ export function SummaryCards({ batch }: SummaryCardsProps) {
             <span className="muted">
               {t('batch.summary.countsLine', { items: summary.itemsCount, boxes: summary.boxesCount })}
             </span>
+            {packages ? (
+              <span className="muted">
+                {t('batch.summary.packagesLine', {
+                  received: packages.received,
+                  expected: packages.expected,
+                })}
+              </span>
+            ) : null}
             <Tag color={STATUS_COLOR[batch.status]}>{t(statusLabelKey(batch.status))}</Tag>
           </Space>
         </Card>
@@ -77,6 +87,28 @@ export function SummaryCards({ batch }: SummaryCardsProps) {
               <br />
               {t('batch.summary.updatedAt', { date: formatDateTime(batch.updatedAt) })}
             </span>
+          </Space>
+        </Card>
+      </Col>
+
+      <Col xs={24} md={12} xl={6}>
+        <Card size="small" title={t('batch.summary.paymentsCard')}>
+          <Space direction="vertical" size={4}>
+            {batch.clientCode ? (
+              <span className="muted nowrap">{t('batch.detail.clientCode', { code: batch.clientCode })}</span>
+            ) : null}
+            <Statistic title={t('batch.summary.prepayment')} value={batch.prepaymentLocal} precision={2} suffix={currency} />
+            {batch.balanceDue > 0 ? (
+              <Statistic
+                title={t('batch.summary.balanceDue')}
+                value={batch.balanceDue}
+                precision={2}
+                suffix={currency}
+                valueStyle={{ color: '#cf1322', fontWeight: 700 }}
+              />
+            ) : (
+              <Tag color="success">{t('batch.summary.fullyPaid')}</Tag>
+            )}
           </Space>
         </Card>
       </Col>

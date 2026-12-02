@@ -9,7 +9,13 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
-/** Создание/обновление партии закупки (курсы валют и комиссия байера). */
+/**
+ * Создание/обновление партии закупки (курсы валют, комиссия байера, клиент).
+ *
+ * clientCode — код маркировки клиента на складе в Китае;
+ * prepaymentLocal — предоплата клиента в локальной валюте партии (остаток
+ * считается автоматически: себестоимость минус предоплата).
+ */
 public record BatchRequest(
 
         @NotBlank(message = "Название партии обязательно")
@@ -39,6 +45,24 @@ public record BatchRequest(
         BigDecimal commissionPercent,
 
         @Size(max = 500)
-        String comment
+        String comment,
+
+        @Size(max = 60, message = "Код клиента не длиннее 60 символов")
+        String clientCode,
+
+        @DecimalMin(value = "0", message = "Предоплата не может быть отрицательной")
+        @Digits(integer = 14, fraction = 2, message = "В предоплате максимум 2 знака")
+        BigDecimal prepaymentLocal
 ) {
+
+    /** Партия без предоплаты — законный случай, трактуем как 0. */
+    public BigDecimal prepaymentOrZero() {
+        return prepaymentLocal == null
+                ? BigDecimal.ZERO.setScale(2, java.math.RoundingMode.HALF_UP)
+                : prepaymentLocal.setScale(2, java.math.RoundingMode.HALF_UP);
+    }
+
+    public String clientCodeOrEmpty() {
+        return clientCode == null || clientCode.isBlank() ? null : clientCode.trim();
+    }
 }

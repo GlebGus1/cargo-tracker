@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeftOutlined, EditOutlined, ReloadOutlined } from '@ant-design/icons';
 import { App, Alert, Button, Space, Tabs, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,7 @@ import { itemApi } from '../api/item.api';
 import type { BatchItemResponse, BatchResponse, CargoBoxResponse } from '../api/types';
 import { BatchFormModal } from '../components/batch/BatchFormModal';
 import { ExportButton } from '../components/batch/ExportButton';
+import { TrackingLinkButton, TrackingLinkText } from '../components/batch/TrackingLinkButton';
 import { SummaryCards } from '../components/batch/SummaryCards';
 import { BoxesTable } from '../components/boxes/BoxesTable';
 import { ItemsTable } from '../components/items/ItemsTable';
@@ -52,6 +53,23 @@ export default function BatchDetailPage() {
     }
   }, [id, load]);
 
+  /**
+   * Места по всем позициям: «принято / ожидается» для карточки сводки.
+   *
+   * Хук объявлен ДО ранних return ниже: количество вызовов хуков за рендер
+   * должно всегда быть одинаковым, иначе React падает с ошибкой
+   * «Rendered more hooks than during the previous render».
+   * Массивы items/boxes всегда инициализированы ([]), поэтому пустая партия
+   * даёт нули, а не обращение к null.
+   */
+  const packages = useMemo(
+    () => ({
+      received: (items ?? []).reduce((sum, item) => sum + (item.packagesReceived ?? 0), 0),
+      expected: (items ?? []).reduce((sum, item) => sum + (item.packagesExpected ?? 0), 0),
+    }),
+    [items],
+  );
+
   if (!Number.isFinite(id) || id <= 0) {
     return <Alert type="error" showIcon message={t('batch.detail.badId')} />;
   }
@@ -72,6 +90,7 @@ export default function BatchDetailPage() {
     );
   }
 
+  // Ниже только вычисления и JSX — никаких хуков после ранних выходов.
   const readOnly = READ_ONLY_STATUSES.includes(batch.status);
 
   return (
@@ -85,8 +104,10 @@ export default function BatchDetailPage() {
             {batch.name}
           </Typography.Title>
           <Tag color={STATUS_COLOR[batch.status]}>{t(statusLabelKey(batch.status))}</Tag>
+          {batch.clientCode ? <Tag color="blue">{t('batch.detail.clientCode', { code: batch.clientCode })}</Tag> : null}
         </Space>
         <Space wrap>
+          <TrackingLinkButton token={batch.publicTrackingToken} />
           <Button icon={<ReloadOutlined />} onClick={() => void load()} loading={loading}>
             {t('common.recalculate')}
           </Button>
@@ -110,7 +131,14 @@ export default function BatchDetailPage() {
         />
       ) : null}
 
-      <SummaryCards batch={batch} />
+      <SummaryCards batch={batch} packages={packages} />
+
+      {batch.publicTrackingToken ? (
+        <Space direction="vertical" size={2} style={{ width: '100%' }}>
+          <span className="muted">{t('batch.detail.trackLinkHint')}</span>
+          <TrackingLinkText token={batch.publicTrackingToken} />
+        </Space>
+      ) : null}
 
       <Tabs
         defaultActiveKey="items"

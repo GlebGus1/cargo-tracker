@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import './i18n';
 import { AppRoutes } from './App';
 import { AuthProvider } from './auth/AuthContext';
+import { PlanGateProvider } from './components/plan/PlanGateProvider';
 import type { UiLang } from './i18n';
 import './styles.css';
 
@@ -35,7 +36,11 @@ function Root() {
       <AntApp>
         <BrowserRouter>
           <AuthProvider>
-            <AppRoutes />
+            {/* Один общий экземпляр модалки «что даёт PRO»: её вызывают и бейдж тарифа,
+                и отказ бэкенда 403 PRO_REQUIRED при создании партии или выгрузке. */}
+            <PlanGateProvider>
+              <AppRoutes />
+            </PlanGateProvider>
           </AuthProvider>
         </BrowserRouter>
       </AntApp>

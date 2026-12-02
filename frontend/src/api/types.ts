@@ -2,6 +2,9 @@
 
 export type Role = 'ADMIN' | 'USER';
 
+/** Тариф аккаунта: оплату через интеграции мы не берём — это только статус доступа. */
+export type UserPlan = 'FREE' | 'PRO_TRIAL' | 'PRO';
+
 export type BatchStatus =
   | 'DRAFT'
   | 'PURCHASING'
@@ -18,7 +21,39 @@ export interface UserDto {
   username: string;
   email: string;
   role: Role;
+  plan: UserPlan;
+  /**
+   * До какой даты действует платный тариф (PRO / PRO_TRIAL).
+   * null — тариф FREE либо бессрочная подписка (так живёт ADMIN).
+   */
+  subscriptionEndsAt?: string | null;
+  /** Остаток дней подписки: считаем на бэкенде, чтобы часовой пояс браузера не врал. */
+  planDaysLeft?: number | null;
+  /** Итог, доступен ли платный функционал прямо сейчас (ADMIN — всегда true). */
+  proActive: boolean;
+  /** true, если учётку заблокировал администратор: вход и refresh закрыты. */
+  blocked: boolean;
   createdAt: string;
+}
+
+/** Правила тарифа с бэкенда (`GET /api/plan/info`): без «магических чисел» в React. */
+export interface PlanInfoDto {
+  freeBatchLimit: number;
+  adminContact: string;
+}
+
+/** Строка таблицы админ-панели: пользователь + количество созданных им партий. */
+export interface AdminUserDto {
+  user: UserDto;
+  batchesCount: number;
+}
+
+/** Тело запроса на смену тарифа: FREE — сброс, PRO / PRO_TRIAL — выдача на days дней. */
+export interface GrantPlanPayload {
+  plan: UserPlan;
+  days?: number;
+  /** true — прибавить дни к остатку («+30 дней»), false — отсчитать от сегодняшнего дня. */
+  extend?: boolean;
 }
 
 export interface AuthResponse {
@@ -55,6 +90,12 @@ export interface BatchResponse {
   cnyToUsdRate: number;
   commissionPercent: number;
   comment?: string | null;
+  clientCode?: string | null;
+  /** Токен публичной страницы трекинга: фронт собирает из него /track/{token}. */
+  publicTrackingToken?: string | null;
+  prepaymentLocal: number;
+  /** Остаток к оплате: себестоимость партии минус предоплата (не меньше нуля). */
+  balanceDue: number;
   itemsCount: number;
   boxesCount: number;
   summary: CostSummaryDto;
@@ -70,6 +111,8 @@ export interface BatchRequestPayload {
   rateUsdToLocal: number;
   commissionPercent: number;
   comment?: string | null;
+  clientCode?: string | null;
+  prepaymentLocal?: number | null;
 }
 
 export interface BatchItemResponse {
@@ -93,6 +136,11 @@ export interface BatchItemResponse {
   costPerUnitLocal: number;
   cargoCostPerUnitLocal: number;
   totalCostLocal: number;
+  /** Учёт мест по накладной: «2/5» — принято / ожидалось. */
+  packagesExpected: number;
+  packagesReceived: number;
+  /** Относительные ссылки `/api/files/batches/{batchId}/{file}` — файлы на диске сервера. */
+  photoUrls: string[];
   createdAt: string;
 }
 
@@ -108,6 +156,8 @@ export interface BatchItemRequestPayload {
   chinaTrackingNo?: string | null;
   comment?: string | null;
   boxId?: number | null;
+  packagesExpected?: number | null;
+  packagesReceived?: number | null;
 }
 
 export interface CargoBoxResponse {
@@ -159,6 +209,100 @@ export interface ApiErrorResponse {
   status: number;
   error: string;
   message: string;
+  /** Машинный код ошибки: по нему и ветвимся, а не по тексту сообщения. */
+  code?: string | null;
   path: string;
   fieldErrors?: Record<string, string> | null;
+}
+
+/**
+ * Сводка аналитики (`GET /api/analytics/summary`).
+ *
+ * Суммы — в местных валютах партий: если валюты разные, суммы складываются
+ * как числа, поэтому бэкенд отдаёт `currencies`, и интерфейс честно
+ * предупреждает о смешивании валют.
+ */
+export interface AnalyticsSummary {
+  batchesCount: number;
+  batchesByStatus: Partial<Record<BatchStatus, number>>;
+  itemsCount: number;
+  boxesCount: number;
+  netWeightKg: number;
+  grossWeightKg: number;
+  netVolumeCbm: number;
+  boxVolumeCbm: number;
+  goodsCost: number;
+  chinaShippingCost: number;
+  buyerCommissionCost: number;
+  cargoCost: number;
+  totalCost: number;
+  prepayment: number;
+  balanceDue: number;
+  overpaid: number;
+  cargoCostUsd: number;
+  averageTariffPerKgUsd: number;
+  averageCargoCostPerKgLocal: number;
+  averageCargoCostPerCbmLocal: number;
+  averageTotalCostPerKgLocal: number;
+  packagesExpected: number;
+  packagesReceived: number;
+  currencies: string[];
+}
+
+/**
+ * Публичная страница трекинга (`GET /api/public/track/{token}`).
+ * Цен закупки, курсов валют и комиссий здесь нет намеренно.
+ */
+export interface PublicItem {
+  name: string;
+  sku: string | null;
+  boxNumber: string | null;
+  quantity: number;
+  packagesExpected: number;
+  packagesReceived: number;
+  netWeightKg: number;
+  netVolumeCbm: number;
+  chinaTrackingNo: string | null;
+  photoUrls: string[];
+}
+
+export interface PublicBox {
+  boxNumber: string;
+  grossWeightKg: number;
+  netWeightKg: number;
+  volumeCbm: number;
+  /** Габариты одной строкой («60×50×40 см»). */
+  dimensions: string | null;
+  itemsCount: number;
+}
+
+export interface PublicTotals {
+  itemsCount: number;
+  boxesCount: number;
+  netWeightKg: number;
+  grossWeightKg: number;
+  netVolumeCbm: number;
+  boxVolumeCbm: number;
+  packagesExpected: number;
+  packagesReceived: number;
+}
+
+export interface PublicPayment {
+  currency: string;
+  totalCost: number;
+  prepayment: number;
+  balanceDue: number;
+  fullyPaid: boolean;
+}
+
+export interface PublicTracking {
+  batchName: string;
+  clientCode: string | null;
+  status: BatchStatus;
+  createdAt: string;
+  updatedAt: string;
+  items: PublicItem[];
+  boxes: PublicBox[];
+  totals: PublicTotals;
+  payment: PublicPayment;
 }

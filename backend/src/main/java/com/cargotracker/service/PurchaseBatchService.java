@@ -11,6 +11,8 @@ import com.cargotracker.repository.PurchaseBatchRepository;
 import com.cargotracker.repository.UserRepository;
 import com.cargotracker.exception.NotFoundException;
 import com.cargotracker.service.support.BatchAccessGuard;
+import com.cargotracker.service.support.PlanAccessPolicy;
+import com.cargotracker.service.storage.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -31,11 +33,16 @@ public class PurchaseBatchService {
     private final UserRepository userRepository;
     private final BatchAccessGuard accessGuard;
     private final CostCalculationService costCalculationService;
+    private final FileStorageService fileStorageService;
+    private final PlanAccessPolicy planAccessPolicy;
 
     @Transactional
     public BatchResponse create(Long userId, BatchRequest request) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("Пользователь не найден"));
+        // Ограничение тарифа: на FREE можно завести только app.plan.free-batch-limit партий.
+        // Проверку делаем ДО сохранения, иначе «лишняя» партия уже попала бы в БД.
+        planAccessPolicy.assertBatchCreationAllowed(userId);
 
         PurchaseBatch batch = PurchaseBatch.builder()
                 .user(user)
@@ -46,6 +53,8 @@ public class PurchaseBatchService {
                 .rateUsdToLocal(request.rateUsdToLocal())
                 .commissionPercent(request.commissionPercent())
                 .comment(request.comment())
+                .clientCode(request.clientCodeOrEmpty())
+                .prepaymentLocal(request.prepaymentOrZero())
                 .build();
         PurchaseBatch saved = purchaseBatchRepository.save(batch);
         costCalculationService.recalculateBatch(saved.getId());
@@ -62,6 +71,10 @@ public class PurchaseBatchService {
         batch.setRateUsdToLocal(request.rateUsdToLocal());
         batch.setCommissionPercent(request.commissionPercent());
         batch.setComment(request.comment());
+        batch.setClientCode(request.clientCodeOrEmpty());
+        batch.setPrepaymentLocal(request.prepaymentOrZero());
+        // Старые партии (созданные до появления публичных ссылок) получают токен здесь.
+        batch.ensureTrackingToken();
         purchaseBatchRepository.save(batch);
         costCalculationService.recalculateBatch(batchId);
         return toResponse(batch);
@@ -70,6 +83,8 @@ public class PurchaseBatchService {
     @Transactional
     public void delete(Long userId, Long batchId) {
         PurchaseBatch batch = accessGuard.requireBatch(batchId, userId);
+        List<String> photoUrls = batchItemRepository.findPhotoUrlsByBatchId(batchId);
+        fileStorageService.deleteAll(photoUrls);
         batchItemRepository.deleteAll(batchItemRepository.findAllByBatchId(batchId));
         cargoBoxRepository.deleteAll(cargoBoxRepository.findByBatchIdOrderByIdAsc(batchId));
         purchaseBatchRepository.delete(batch);
@@ -78,9 +93,10 @@ public class PurchaseBatchService {
     /** Чтение одной партии: перед отдачей делаем пересчёт — данные гарантированно свежие. */
     @Transactional
     public BatchResponse get(Long userId, Long batchId) {
-        accessGuard.requireBatch(batchId, userId);
+        PurchaseBatch batch = accessGuard.requireBatch(batchId, userId);
         costCalculationService.recalculateBatch(batchId);
-        return toResponse(purchaseBatchRepository.getReferenceById(batchId));
+        batch.ensureTrackingToken();
+        return toResponse(batch);
     }
 
     /** Список партий: пересчёт не делаем, используем уже сохранённые результаты. */

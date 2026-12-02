@@ -41,6 +41,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *  3) старое имя поля tariffPerKgUsd принимается как раньше (обратная совместимость);
  *  4) при правке габаритов объём пересчитывается;
  *  5) экспорт в Excel подписывает листы и колонки на языке из ?lang=.
+ *
+ * Экспорт и больше двух партий доступны нашему тестовому пользователю, потому что
+ * его email совпадает с app.admin.email — то есть это ADMIN с бессрочным PRO.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -50,10 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "app.admin.bootstrap-enabled=true",
-        "app.admin.username=volume-test-admin",
-        "app.admin.email=volume-test@cargotracker.local",
-        "app.admin.password=volume-test-pass"
+        "app.admin.email=volume-test@cargotracker.local"
 })
 class CargoFlowVolumeBillingIntegrationTest {
 
@@ -65,14 +65,29 @@ class CargoFlowVolumeBillingIntegrationTest {
 
     private String token;
 
+    /**
+     * Роль ADMIN в этом тесте даёт совпадение email со свойством app.admin.email:
+     * регистрируем учётку (повторная регистрация вернёт 400 — это нормально),
+     * входим, и пользователь сразу получает ADMIN + бессрочный PRO.
+     * Поэтому лимит FREE на 2 партии этому тесту не мешает, а экспорт Excel разрешён.
+     */
     @BeforeEach
     void loginAsAdmin() throws Exception {
+        mvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username": "volume-test-admin", "email": "volume-test@cargotracker.local", "password": "volume-test-pass"}
+                                """))
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(201, 400));
+
         MvcResult result = mvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"usernameOrEmail": "%s", "password": "%s"}
                                 """.formatted(ADMIN, ADMIN_PASSWORD)))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.role").value("ADMIN"))
+                .andExpect(jsonPath("$.user.plan").value("PRO"))
                 .andReturn();
         token = JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
         assertThat(token).isNotBlank();

@@ -15,3 +15,10 @@ npm-debug.log*
 # ОС
 Thumbs.db
 .DS_Store
+
+# Фотофиксация: реальные файлы на диске и данные контейнеров
+uploads/
+backend/uploads/
+
+# Локальные переменные окружения для docker-compose
+.env

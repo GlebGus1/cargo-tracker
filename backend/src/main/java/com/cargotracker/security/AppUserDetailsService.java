@@ -29,10 +29,13 @@ public class AppUserDetailsService implements UserDetailsService {
                 .password(user.getPassword())
                 .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority(
                         "ROLE_" + user.getRole().name()))
+                // Заблокированная администратором учётка не входит в систему:
+                // Spring Security бросит DisabledException раньше, чем проверит пароль,
+                // и AuthService превратит её в понятный 403 ACCOUNT_BLOCKED.
+                .disabled(user.isBlocked())
                 .accountExpired(false)
                 .accountLocked(false)
                 .credentialsExpired(false)
-                .disabled(false)
                 .build();
     }
 }

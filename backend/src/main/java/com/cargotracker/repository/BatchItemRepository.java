@@ -2,6 +2,7 @@ package com.cargotracker.repository;
 
 import com.cargotracker.entity.BatchItem;
 import com.cargotracker.repository.projection.BatchItemTotals;
+import com.cargotracker.repository.projection.UserItemTotals;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -34,4 +35,32 @@ public interface BatchItemRepository extends JpaRepository<BatchItem, Long> {
             where i.batch.id = :batchId
             """)
     BatchItemTotals readTotals(@Param("batchId") Long batchId);
+
+    /**
+     * Сводка по всем позициям пользователя (экран аналитики).
+     * Места (packagesExpected / packagesReceived) суммируются по накладным,
+     * а не по штукам: 1 накладная может содержать несколько коробов.
+     */
+    @Query("""
+            select count(i.id)                               as itemsCount,
+                   sum(i.goodsCostLocal)                     as goods,
+                   sum(i.chinaShippingCostLocal)             as chinaShipping,
+                   sum(i.buyerCommissionCostLocal)           as commission,
+                   sum(i.cargoCostPerUnitLocal * i.quantity) as cargo,
+                   sum(i.weightKgPerUnit * i.quantity)       as netWeight,
+                   sum(i.unitVolumeCbm * i.quantity)         as netVolume,
+                   sum(i.totalCostLocal)                     as totalCost,
+                   sum(i.packagesExpected)                   as packagesExpected,
+                   sum(i.packagesReceived)                   as packagesReceived
+            from BatchItem i
+            where i.batch.user.id = :userId
+            """)
+    UserItemTotals readUserTotals(@Param("userId") Long userId);
+
+    /**
+     * Все URL фотографий партии одним запросом — нужны, чтобы при удалении
+     * партии стереть и файлы на диске, а не только строки в БД.
+     */
+    @Query("select url from BatchItem i join i.photoUrls url where i.batch.id = :batchId")
+    List<String> findPhotoUrlsByBatchId(@Param("batchId") Long batchId);
 }

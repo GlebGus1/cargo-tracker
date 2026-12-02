@@ -1,0 +1,69 @@
+# Один командный поднимает всё: MySQL + backend (Spring Boot) + frontend (nginx со статикой).
+#   docker compose up -d --build
+# Фронт: http://localhost:8081, API backend: http://localhost:8080/api
+#
+# Все значения можно переопределить в файле .env рядом с этим файлом
+# (MYSQL_ROOT_PASSWORD, JWT_SECRET, APP_ADMIN_EMAIL, APP_PLAN_FREE_BATCH_LIMIT, порты).
+
+name: cargo-tracker
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      # Базу создаёт и образ MySQL, и наш скрипт db/create_database.sql
+      # (он подмонтирован в initdb.d). Скрипт безопасен: CREATE DATABASE IF NOT EXISTS.
+      MYSQL_DATABASE: cargo_tracker_db
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/cargo_tracker_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      # HS256: секрет обязан быть не короче 32 символов. В бою его МЕНЯЮТ обязательно.
+      JWT_SECRET: ${JWT_SECRET:-cargo-tracker-docker-dev-secret-0123456789-change-me}
+      # CORS нужен только если фронт поднят отдельно (Vite на 5173).
+      # При docker compose запросы идут через nginx в один origin — CORS не срабатывает.
+      APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://localhost:8081,http://localhost:5173}
+      # Роль ADMIN выдаёт только совпадение email с этим значением (общего пароля в конфиге нет).
+      APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-admin@cargotracker.local}
+      # Лимит партий на тарифе FREE (сверх — 403 PRO_REQUIRED).
+      APP_PLAN_FREE_BATCH_LIMIT: ${APP_PLAN_FREE_BATCH_LIMIT:-2}
+      # Каталог фотофиксации: совпадает стом из volumes ниже.
+      APP_UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-8081}:80"
+
+volumes:
+  db-data:
+  uploads:

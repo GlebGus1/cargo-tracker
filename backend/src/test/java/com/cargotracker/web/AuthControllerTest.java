@@ -7,6 +7,7 @@ import com.cargotracker.exception.InvalidCredentialsException;
 import com.cargotracker.exception.InvalidTokenException;
 import com.cargotracker.security.AuthUser;
 import com.cargotracker.entity.Role;
+import com.cargotracker.entity.UserPlan;
 import com.cargotracker.exception.GlobalExceptionHandler;
 import com.cargotracker.service.AuthService;
 import org.junit.jupiter.api.AfterEach;
@@ -25,6 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -159,16 +162,22 @@ class AuthControllerTest {
                 new AuthUser(7L, "ivan", Role.USER), null,
                 List.of(new SimpleGrantedAuthority("ROLE_USER"))));
         when(authService.currentUser(eq(7L))).thenReturn(new UserDto(7L, "ivan", "ivan@mail.ru",
-                Role.USER, Instant.now()));
+                Role.USER, UserPlan.PRO, LocalDateTime.now(ZoneOffset.UTC).plusDays(30), 30L,
+                true, false, Instant.now()));
 
         mockMvc.perform(get("/api/auth/me"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(7))
-                .andExpect(jsonPath("$.username").value("ivan"));
+                .andExpect(jsonPath("$.username").value("ivan"))
+                // Новые поля тарифа: фронт по proActive рисует бейдж «PRO (до …)».
+                .andExpect(jsonPath("$.plan").value("PRO"))
+                .andExpect(jsonPath("$.proActive").value(true))
+                .andExpect(jsonPath("$.blocked").value(false));
     }
 
     private AuthResponse authResponse() {
         return new AuthResponse("access-token", "refresh-token", "Bearer", 900L,
-                new UserDto(1L, "ivan", "ivan@mail.ru", Role.USER, Instant.now()));
+                new UserDto(1L, "ivan", "ivan@mail.ru", Role.USER, UserPlan.FREE,
+                        null, null, false, false, Instant.now()));
     }
 }

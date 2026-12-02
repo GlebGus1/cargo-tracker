@@ -11,7 +11,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -23,13 +25,17 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * Партия закупки. Хранит курсы валют и комиссию байера — именно они
  * используются при пересчёте себестоимости всех товаров партии.
  */
 @Entity
-@Table(name = "purchase_batches", indexes = {
+@Table(name = "purchase_batches",
+        uniqueConstraints = @UniqueConstraint(name = "uk_batch_public_token",
+                columnNames = "public_tracking_token"),
+        indexes = {
         @Index(name = "idx_batch_user", columnList = "user_id"),
         @Index(name = "idx_batch_status", columnList = "status")
 })
@@ -78,6 +84,46 @@ public class PurchaseBatch {
 
     @Column(length = 500)
     private String comment;
+
+    /**
+     * Код маркировки клиента на складе в Китае: «K-104», «您的名字».
+     * Нужен, чтобы кладовщик не путал посылки разных заказчиков.
+     */
+    @Column(name = "client_code", length = 60)
+    private String clientCode;
+
+    /**
+     * Токен публичной ссылки трекинга (/track/{token}). Случайный UUID:
+     * ссылка открывается без авторизации, поэтому её нельзя угадать.
+     */
+    @Column(name = "public_tracking_token", length = 64, unique = true)
+    private String publicTrackingToken;
+
+    /** Предоплата клиента в локальной валюте партии. Остаток = себестоимость минус предоплата. */
+    @Column(name = "prepayment_local", nullable = false, precision = 18, scale = 2)
+    @Builder.Default
+    private BigDecimal prepaymentLocal = BigDecimal.ZERO;
+
+    /** Перед первым сохранением гарантируем токен публичной ссылки. */
+    @PrePersist
+    void generateTrackingToken() {
+        if (publicTrackingToken == null || publicTrackingToken.isBlank()) {
+            publicTrackingToken = newToken();
+        }
+    }
+
+    /** Служебный генератор токена: UUID без дефисов (32 hex-символа). */
+    public static String newToken() {
+        return UUID.randomUUID().toString().replace("-", "");
+    }
+
+    /** Возвращает существующий токен, при отсутствии создаёт новый (для старых записей). */
+    public String ensureTrackingToken() {
+        if (publicTrackingToken == null || publicTrackingToken.isBlank()) {
+            publicTrackingToken = newToken();
+        }
+        return publicTrackingToken;
+    }
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

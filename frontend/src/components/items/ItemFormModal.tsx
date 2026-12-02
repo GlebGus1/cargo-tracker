@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, App, Form, Input, InputNumber, Modal, Select } from 'antd';
+import { Alert, App, Col, Form, Input, InputNumber, Modal, Row, Select } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { itemApi } from '../../api/item.api';
 import { errorMessage } from '../../api/client';
@@ -28,6 +28,8 @@ interface ItemFormValues {
   chinaTrackingNo?: string | null;
   comment?: string | null;
   boxId?: number | null;
+  packagesExpected?: number | null;
+  packagesReceived?: number | null;
 }
 
 const DEFAULT_VALUES: ItemFormValues = {
@@ -41,6 +43,8 @@ const DEFAULT_VALUES: ItemFormValues = {
   chinaTrackingNo: '',
   comment: '',
   boxId: null,
+  packagesExpected: 1,
+  packagesReceived: 1,
 };
 
 export function ItemFormModal({ open, item, batch, boxes, onClose, onSaved }: ItemFormModalProps) {
@@ -66,6 +70,8 @@ export function ItemFormModal({ open, item, batch, boxes, onClose, onSaved }: It
             chinaTrackingNo: item.chinaTrackingNo ?? '',
             comment: item.comment ?? '',
             boxId: item.boxId,
+            packagesExpected: item.packagesExpected || 1,
+            packagesReceived: item.packagesReceived || 0,
           }
         : { ...DEFAULT_VALUES, boxId: boxes.length === 1 ? boxes[0].id : null },
     );
@@ -73,6 +79,8 @@ export function ItemFormModal({ open, item, batch, boxes, onClose, onSaved }: It
 
   const unitPrice = Form.useWatch('unitPriceCny', form);
   const quantity = Form.useWatch('quantity', form);
+  const packagesExpected = Form.useWatch('packagesExpected', form);
+  const packagesReceived = Form.useWatch('packagesReceived', form);
   const chinaShipping = Form.useWatch('chinaShippingCny', form);
   const unitVolume = Form.useWatch('unitVolumeCbm', form);
   const boxId = Form.useWatch('boxId', form);
@@ -96,6 +104,8 @@ export function ItemFormModal({ open, item, batch, boxes, onClose, onSaved }: It
         chinaTrackingNo: values.chinaTrackingNo?.trim() || null,
         comment: values.comment?.trim() || null,
         boxId: values.boxId ?? null,
+        packagesExpected: intOrNull(values.packagesExpected),
+        packagesReceived: intOrNull(values.packagesReceived),
       };
       if (item) {
         await itemApi.update(item.id, payload);
@@ -157,6 +167,32 @@ export function ItemFormModal({ open, item, batch, boxes, onClose, onSaved }: It
         >
           <InputNumber style={{ width: '100%' }} min={1} precision={0} />
         </Form.Item>
+
+        <Row gutter={12}>
+          <Col xs={12}>
+            <Form.Item
+              name="packagesExpected"
+              label={t('items.form.packagesExpected')}
+              tooltip={t('items.form.packagesTooltip')}
+            >
+              <InputNumber style={{ width: '100%' }} min={0} precision={0} />
+            </Form.Item>
+          </Col>
+          <Col xs={12}>
+            <Form.Item name="packagesReceived" label={t('items.form.packagesReceived')}>
+              <InputNumber style={{ width: '100%' }} min={0} precision={0} />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        {Number(packagesExpected ?? 0) > Number(packagesReceived ?? 0) ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={t('items.packages.missing', { count: Number(packagesExpected) - Number(packagesReceived ?? 0) })}
+          />
+        ) : null}
 
         <Form.Item
           name="chinaShippingCny"
@@ -257,4 +293,10 @@ function numberOrNull(value: number | string | null | undefined): number | null 
   }
   const num = Number(value);
   return Number.isFinite(num) ? num : null;
+}
+
+/** Места — целые штуки: дробные значения просто отбрасываем. */
+function intOrNull(value: number | string | null | undefined): number | null {
+  const num = numberOrNull(value);
+  return num === null ? null : Math.max(0, Math.round(num));
 }

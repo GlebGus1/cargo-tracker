@@ -38,6 +38,10 @@ public class SecurityConfig {
             "/api/auth/register",
             "/api/auth/login",
             "/api/auth/refresh",
+            // Публичная страница трекинга для клиента: доступ по случайному токену, без логина.
+            "/api/public/**",
+            // Фотографии партии: их открывает и клиент без авторизации (имя файла — UUID).
+            "/api/files/**",
             "/error",
             "/actuator/health"
     };

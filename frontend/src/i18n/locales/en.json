@@ -1,12 +1,32 @@
 {
   "app": {
     "title": "Cargo Tracker",
-    "menu": { "batches": "Purchase batches" },
+    "menu": {
+      "batches": "Purchase batches",
+      "analytics": "Analytics",
+      "admin": "Administration"
+    },
     "footer": "1688 / Taobao purchasing + cargo cost calculation · MVP",
     "logout": "Sign out",
     "notFound": "Page not found",
     "checkingSession": "Checking session...",
-    "language": "Interface language"
+    "language": "Interface language",
+    "plan": {
+      "free": "Free plan",
+      "proTrial": "PRO trial",
+      "pro": "PRO",
+      "trialLeft": "{{days}} days left",
+      "trialExpired": "trial period ended",
+      "trialUntil": "PRO trial until {{date}}",
+      "hint": "Account plan",
+      "freeHint": "Click to learn how to get PRO",
+      "proUntil": "PRO (until {{date}})",
+      "proDaysHint": "PRO is active, {{days}} days left",
+      "proPermanentHint": "PRO with no expiry date",
+      "adminBadge": "ADMIN · PRO",
+      "adminHint": "Administrator account: no limits and no expiry",
+      "expired": "Subscription expired {{date}}"
+    }
   },
   "common": {
     "save": "Save",
@@ -21,7 +41,9 @@
     "optional": "(optional)",
     "serverUnavailable": "Server unavailable: the backend on :8080 is not running",
     "serverTimeout": "Server is not responding: make sure the backend runs on :8080",
-    "requestError": "Request failed"
+    "requestError": "Request failed",
+    "close": "Close",
+    "confirm": "Confirm"
   },
   "units": {
     "kg": "kg",
@@ -67,8 +89,10 @@
       "submit": "Sign in",
       "noAccount": "No account yet?",
       "registerLink": "Register",
-      "hint": "The demo admin account is configured in application.properties (app.admin.username / app.admin.password).",
-      "errorFallback": "Sign-in failed"
+      "hint": "Sign in with a username or an email. Only the account whose email matches app.admin.email gets the ADMIN role.",
+      "errorFallback": "Sign-in failed",
+      "blockedTitle": "Account blocked",
+      "blockedText": "An administrator blocked this account — sign-in and token refresh are rejected. Contact your administrator to unblock it."
     },
     "register": {
       "title": "Register a new user",
@@ -79,7 +103,7 @@
       "submit": "Create account",
       "haveAccount": "Already have an account?",
       "loginLink": "Sign in",
-      "hint": "A new user gets the USER role and sees only their own batches.",
+      "hint": "A new account gets the USER role and the FREE plan: up to 2 purchase batches, no Excel export. Only an administrator grants PRO.",
       "errorFallback": "Registration failed"
     }
   },
@@ -99,15 +123,15 @@
       "volume": "Volume, {{unit}}",
       "cargo": "Cargo",
       "cost": "Total cost",
-      "actions": "Actions"
+      "actions": "Actions",
+      "client": "Client"
     },
     "created": "created {{date}}",
     "stats": {
       "inWork": "Batches in progress",
       "items": "Item lines",
       "cargo": "Cargo (all batches)",
-      "cost": "Total cost (all batches)",
-      "localSuffix": "local"
+      "cost": "Total cost (all batches)"
     },
     "messages": {
       "loadedError": "Failed to load batches",
@@ -119,7 +143,9 @@
     },
     "tooltip": {
       "cargoBreakdown": "Goods {{goods}} + China shipping {{shipping}} + commission {{commission}}"
-    }
+    },
+    "freeHint": "FREE plan: {{used}} of {{limit}} batches in progress",
+    "freeHintAction": "How to get PRO?"
   },
   "batch": {
     "status": {
@@ -143,7 +169,13 @@
       "rateUsdTooltip": "Cargo freight (priced in USD) is converted at this rate",
       "commission": "Buyer commission, %",
       "commissionTooltip": "Charged on goods value + China shipping",
-      "commentPlaceholder": "Paid with the seller's card, shipment 15.10..."
+      "commentPlaceholder": "Paid with the seller's card, shipment 15.10...",
+      "clientCode": "Client code",
+      "clientCodeTooltip": "Short customer code (e.g. ABC-01) — printed in the Excel export.",
+      "prepayment": "Prepayment, {{currency}}",
+      "prepaymentTooltip": "How much the customer already paid. Remaining amount = cost minus prepayment.",
+      "clientCodePlaceholder": "ABC-01",
+      "balanceHint": "Balance due = batch cost minus prepayment: shown on the cards and in the Excel export."
     },
     "detail": {
       "badId": "Invalid batch identifier",
@@ -154,7 +186,13 @@
       "readOnlyText": "Costs are fixed. Switch the status to «Draft» or «In transit» to edit.",
       "tabItems": "Items ({{total}})",
       "tabBoxes": "Cargo boxes ({{total}})",
-      "loadedError": "Failed to load the batch"
+      "loadedError": "Failed to load the batch",
+      "clientCode": "Client: {{code}}",
+      "copyLink": "Client link",
+      "linkCopied": "Tracking link copied",
+      "linkUnavailable": "Link is not ready yet — reload the page",
+      "trackLinkHint": "Public order page: no login required, no purchase prices and no exchange rates.",
+      "linkCopyFailed": "Could not copy the link — please copy it manually"
     },
     "summary": {
       "ratesCard": "Batch exchange rates",
@@ -176,7 +214,12 @@
       "netVolume": "Item volume",
       "boxVolume": "Box volume",
       "formulaHint": "Cargo is split between items by net weight (BY_WEIGHT) or by net volume (BY_VOLUME).",
-      "updatedAt": "Updated: {{date}}"
+      "updatedAt": "Updated: {{date}}",
+      "paymentsCard": "Client settlement",
+      "prepayment": "Prepayment",
+      "balanceDue": "Balance due",
+      "fullyPaid": "Fully paid",
+      "packagesLine": "Packages: {{received}} / {{expected}}"
     }
   },
   "items": {
@@ -197,9 +240,11 @@
       "tracking": "CN tracking",
       "cargoPerUnit": "Cargo / unit",
       "costPerUnit": "Cost / unit",
-      "total": "Item total"
+      "total": "Item total",
+      "photos": "Photos",
+      "packages": "Packages"
     },
-    "summary": "Total: weight {{weight}}, volume {{volume}}, cargo {{cargo}}",
+    "summary": "Total: packages {{packages}}, weight {{weight}}, volume {{volume}}, cargo {{cargo}}",
     "form": {
       "titleEdit": "Item «{{name}}»",
       "titleNew": "New item",
@@ -226,7 +271,28 @@
       "saved": "Item saved, costs recalculated",
       "saveError": "Failed to save the item",
       "deleted": "Item deleted, batch recalculated",
-      "deleteError": "Failed to delete the item"
+      "deleteError": "Failed to delete the item",
+      "packagesExpected": "Expected packages",
+      "packagesReceived": "Received packages",
+      "packagesTooltip": "Cargo packages (cartons, pallets) counted at receiving: \"2/5\" shows in the table and in the Excel export."
+    },
+    "photos": {
+      "none": "no photos",
+      "upload": "Upload",
+      "hint": "JPG or PNG, up to {{max}} photos per position — width is resized to {{width}} px.",
+      "maxReached": "This position already has the maximum of {{max}} photos",
+      "uploaded": "Photos uploaded ({{count}})",
+      "uploadError": "Could not upload the photo",
+      "deleted": "Photo deleted",
+      "deleteError": "Could not delete the photo",
+      "deleteOne": "Delete photo",
+      "deleteAll": "Delete all photos",
+      "tooLarge": "File is {{size}} MB — compress the photo before uploading"
+    },
+    "packages": {
+      "missing": "{{count}} packages missing",
+      "complete": "All packages received",
+      "extra": "{{count}} extra packages"
     }
   },
   "boxes": {
@@ -302,5 +368,144 @@
     "zh": "中文",
     "ru": "Русский",
     "en": "English"
+  },
+  "analytics": {
+    "title": "Analytics",
+    "subtitle": "Totals across all batches of the current user",
+    "loadedError": "Could not load analytics",
+    "overviewCard": "Overview",
+    "batches": "Batches",
+    "items": "Items",
+    "boxes": "Boxes",
+    "packagesReceived": "Packages received",
+    "packagesExpected": "Packages expected",
+    "costsCard": "Costs",
+    "totalCost": "Total cost of all batches",
+    "goods": "Goods",
+    "chinaShipping": "China shipping",
+    "commission": "Commission",
+    "cargo": "Cargo",
+    "paymentsCard": "Payments",
+    "prepayment": "Prepayments",
+    "balanceDue": "Balance due",
+    "overpaid": "Overpaid",
+    "weightsCard": "Weight and volume",
+    "netWeight": "Net weight",
+    "grossWeight": "Gross weight",
+    "netVolume": "Goods volume",
+    "boxVolume": "Box volume",
+    "statusesCard": "Batches by status",
+    "ratesCard": "Average rates",
+    "rateTotalPerKgLocal": "Cost, local/kg",
+    "rateCargoPerKgUsd": "Cargo, USD/kg",
+    "rateCargoPerKgLocal": "Cargo, local/kg",
+    "rateCargoPerCbmLocal": "Cargo, local/m³",
+    "rateHint": "Average = batch total / total weight (volume). Only batches with a positive weight are counted.",
+    "currencyWarning": "Batches use different local currencies ({{currencies}}) — amounts are summed as numbers, comparable only within one currency.",
+    "cargoUsd": "Cargo in USD"
+  },
+  "track": {
+    "title": "Order tracking",
+    "badge": "Public order page",
+    "loadedError": "Could not load order data",
+    "notFound": "Order not found",
+    "notFoundText": "Check the link: it is issued by the manager and works while the batch exists.",
+    "itemsCard": "Items ({{total}})",
+    "emptyItems": "No items in this order yet",
+    "boxesCard": "Boxes ({{total}})",
+    "emptyBoxes": "Boxes are not created yet",
+    "paymentCard": "Payment",
+    "totalCost": "Order total",
+    "prepayment": "Prepayment",
+    "balanceDue": "Balance due",
+    "fullyPaid": "Fully paid",
+    "statusLabel": "Status",
+    "createdLabel": "Created",
+    "packagesLabel": "Packages",
+    "weightLabel": "Net weight",
+    "grossWeightLabel": "Gross weight",
+    "netVolumeLabel": "Goods volume",
+    "boxVolumeLabel": "Box volume",
+    "photosLabel": "Photos",
+    "noPhotos": "no photos",
+    "clientLabel": "Order",
+    "securityNote": "This page has no purchase prices, exchange rates or commissions — only cargo and payment data."
+  },
+  "plan": {
+    "modal": {
+      "title": "What the PRO plan gives you",
+      "lead": "The plan decides how many batches you can keep and whether they can be exported to Excel.",
+      "freeTitle": "FREE",
+      "freeLimit": "Up to {{limit}} purchase batches at a time",
+      "freeLimitGeneric": "A limited number of purchase batches",
+      "freeNoExport": "Exporting a batch to Excel is not available",
+      "proTitle": "PRO",
+      "proUnlimited": "Unlimited purchase batches",
+      "proExport": "Export a batch to Excel with all items, boxes and costs",
+      "proPhoto": "Product photos and tracking pages — no limits",
+      "grantedByAdmin": "Only an administrator grants PRO — it is never switched on automatically",
+      "contact": "Administrator email: {{email}}",
+      "contactUnknown": "Contact your administrator to get PRO."
+    }
+  },
+  "admin": {
+    "title": "Administration",
+    "subtitle": "User plans, access and blocking",
+    "created": "created {{date}}",
+    "empty": "No users",
+    "refresh": {
+      "hint": "Batch counts come from the backend together with the user list",
+      "counter": "Users: {{count}}"
+    },
+    "notice": {
+      "title": "How access works",
+      "adminFromEmail": "Only the account whose email matches app.admin.email gets the ADMIN role — the role is recalculated at login",
+      "freeLimit": "FREE allows up to {{limit}} batches; the third one requires PRO",
+      "freeLimitGeneric": "FREE has a limit on the number of batches",
+      "proByAdmin": "An administrator grants PRO and PRO_TRIAL: \"+30\" and \"+90 days\" extend the remaining term, \"7 days (Test)\" starts today"
+    },
+    "columns": {
+      "user": "User",
+      "role": "Role",
+      "plan": "Plan",
+      "batches": "Batches",
+      "state": "Access",
+      "actions": "Actions"
+    },
+    "state": {
+      "active": "Active",
+      "blocked": "Blocked"
+    },
+    "cell": {
+      "planForever": "no expiry",
+      "until": "until {{date}}",
+      "noSubscription": "no subscription",
+      "atFreeLimit": "FREE limit reached"
+    },
+    "actions": {
+      "plusDays": "+{{days}} days PRO",
+      "testDays": "Grant PRO for {{days}} days (Test)",
+      "resetFree": "Reset to FREE",
+      "block": "Block",
+      "unblock": "Unblock",
+      "adminProtected": "An administrator plan and blocking cannot be changed here: the ADMIN role comes from matching app.admin.email"
+    },
+    "confirm": {
+      "resetFree": "Remove the plan and expiry date of {{name}}?"
+    },
+    "messages": {
+      "loadError": "Could not load the user list",
+      "planUpdated": "Plan updated",
+      "trialGranted": "Trial PRO granted",
+      "planReset": "Plan reset to FREE",
+      "blocked": "Account blocked",
+      "unblocked": "Account unblocked",
+      "error": "Change failed"
+    },
+    "denied": {
+      "title": "This section is for administrators only",
+      "text": "Sign in with an administrator account — these endpoints are protected on the backend.",
+      "back": "Back to batches"
+    }
   }
 }
